@@ -41,26 +41,37 @@ export async function POST(req: NextRequest) {
       message.reactions = [];
     }
 
-    const reactionIndex = message.reactions.findIndex((r: IMessageReaction) => r.emoji === emoji);
-    if (reactionIndex === -1) {
-      message.reactions.push({
-        emoji,
-        users: [user._id as Types.ObjectId],
-      });
-    } else {
-      const users = message.reactions[reactionIndex].users;
-      const hasReacted = users.some((id: Types.ObjectId) => id.equals(user._id as Types.ObjectId));
-      if (hasReacted) {
-        message.reactions[reactionIndex].users = users.filter(
-          (id: Types.ObjectId) => !id.equals(user._id as Types.ObjectId)
-        );
-        if (message.reactions[reactionIndex].users.length === 0) {
-          message.reactions.splice(reactionIndex, 1);
-        }
-      } else {
-        message.reactions[reactionIndex].users.push(user._id as Types.ObjectId);
+    const userId = user._id as Types.ObjectId;
+
+    let currentEmoji: string | undefined;
+    for (const r of message.reactions) {
+      if (r.users.some((id: Types.ObjectId) => id.equals(userId))) {
+        currentEmoji = r.emoji;
+        break;
       }
     }
+
+    for (let i = message.reactions.length - 1; i >= 0; i--) {
+      const r = message.reactions[i];
+      r.users = r.users.filter((id: Types.ObjectId) => !id.equals(userId));
+      if (r.users.length === 0) {
+        message.reactions.splice(i, 1);
+      }
+    }
+
+    // One reaction per user: tap same emoji to remove; tap another to replace.
+    if (currentEmoji !== emoji) {
+      const targetIndex = message.reactions.findIndex(
+        (r: IMessageReaction) => r.emoji === emoji
+      );
+      if (targetIndex === -1) {
+        message.reactions.push({ emoji, users: [userId] });
+      } else {
+        message.reactions[targetIndex].users.push(userId);
+      }
+    }
+
+    message.markModified("reactions");
 
     await message.save();
 
