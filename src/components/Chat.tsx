@@ -360,7 +360,7 @@ export default function Chat({ pollId, onReply, pollCreatorEmail }: ChatProps) {
             setMessages((prev: IMessage[] | null) =>
                 (prev ?? []).map((m) => {
                     if (m._id === data.messageId) {
-                        return { ...m, isDeleted: true, text: '', reactions: [] };
+                        return { ...m, isDeleted: true, reactions: [] };
                     }
                     if (m.parentMessage?._id === data.messageId) {
                         return {
@@ -368,7 +368,6 @@ export default function Chat({ pollId, onReply, pollCreatorEmail }: ChatProps) {
                             parentMessage: {
                                 ...m.parentMessage,
                                 isDeleted: true,
-                                text: '',
                             },
                         };
                     }
@@ -420,7 +419,7 @@ export default function Chat({ pollId, onReply, pollCreatorEmail }: ChatProps) {
         setMessages((prev: IMessage[] | null) =>
             (prev ?? []).map((m) => {
                 if (m._id === id) {
-                    return { ...m, isDeleted: true, text: '', reactions: [] };
+                    return { ...m, isDeleted: true, reactions: [] };
                 }
                 if (m.parentMessage?._id === id) {
                     return {
@@ -428,7 +427,6 @@ export default function Chat({ pollId, onReply, pollCreatorEmail }: ChatProps) {
                         parentMessage: {
                             ...m.parentMessage,
                             isDeleted: true,
-                            text: '',
                         },
                     };
                 }

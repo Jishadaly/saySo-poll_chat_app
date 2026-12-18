@@ -67,11 +67,13 @@ export async function DELETE(
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    message.isDeleted = true;
-    message.text = "";
-    message.reactions = [];
-    message.markModified("reactions");
-    await message.save();
+    await Message.findByIdAndUpdate(
+      messageId,
+      {
+        $set: { isDeleted: true, reactions: [] },
+      },
+      { runValidators: false }
+    );
 
     const pollId = message.poll.toString();
 
