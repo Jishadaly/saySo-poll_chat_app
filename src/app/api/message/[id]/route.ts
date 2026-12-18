@@ -21,7 +21,7 @@ export async function GET(req: Request,{ params }: { params: { id: string } } ) 
             })
             .populate({
                 path: "reactions.users",
-                select: "username email",
+                select: "username email profile",
             });
        
         return NextResponse.json(pollData, { status: 200 });

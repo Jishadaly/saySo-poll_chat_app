@@ -30,7 +30,7 @@ async function formatMessageForClient(messageId: string) {
     })
     .populate({
       path: "reactions.users",
-      select: "username email",
+      select: "username email profile",
     });
 
   if (!doc) {

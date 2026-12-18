@@ -25,7 +25,7 @@ export async function GET(req: Request, { params }: { params: { id: string[] } }
     try {
         const options = await Option.find({ poll: id }).populate({
             path: "votedUsers",
-            select: "-_id username profile",
+            select: "username profile email",
         });
 
         return NextResponse.json(options, { status: 200 });
@@ -65,7 +65,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string[] }
                 { new: true }
             ).populate({
                 path: "votedUsers",
-                select: "-_id username profile",
+                select: "username profile email",
             });
             
             updated = poll.totalVotes - 1;
@@ -80,7 +80,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string[] }
                 { new: true }
             ).populate({
                 path: "votedUsers",
-                select: "-_id username profile email",
+                select: "username profile email",
             });
 
             updated = poll.totalVotes + 1;
@@ -97,7 +97,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string[] }
             return await Option.findByIdAndUpdate(opt._id, { percentage: newPercentage }, { new: true })
                 .populate({
                     path: "votedUsers",
-                    select: "-_id username profile"
+                    select: "username profile email",
                 });
         }));
 

@@ -10,10 +10,14 @@ import { DeleteMessageAlert } from '@/components/DeleteMessageAlert';
 import { IMessage } from '@/types/message';
 import { cn } from '@/lib/utils';
 import { SaysoLoader } from '@/components/SaysoLoader';
+import { ProfileImagePreview, ProfilePreviewUser } from '@/components/ProfileImagePreview';
 import EmojiPicker, { Theme } from 'emoji-picker-react';
 import { useClickOutside } from '@/hooks/useClickOutside';
 
-const HOVER_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+import { QUICK_REACTION_EMOJIS } from '@/lib/reactionEmojis';
+import { MessageReactionsBar } from '@/components/MessageReactionsBar';
+
+const HOVER_REACTIONS = QUICK_REACTION_EMOJIS;
 
 const DELETED_LABEL = "This message was deleted";
 
@@ -62,53 +66,6 @@ function ReplyPreview({
             <span className="font-medium text-primary">{parent.user?.username ?? 'User'}</span>
             <span className="block text-muted-foreground truncate">{parent.text}</span>
         </button>
-    );
-}
-
-function MessageReactions({
-    message,
-    userEmail,
-    onReact,
-    isOwn,
-}: {
-    message: IMessage;
-    userEmail?: string | null;
-    onReact: (emoji: string) => void;
-    isOwn: boolean;
-}) {
-    const reactions = message.reactions ?? [];
-    if (reactions.length === 0) {
-        return null;
-    }
-
-    return (
-        <div
-            className={cn(
-                'flex flex-wrap gap-1 mt-1',
-                isOwn ? 'justify-end' : 'justify-start'
-            )}
-        >
-            {reactions.map((reaction) => {
-                const count = reaction.users?.length ?? 0;
-                const hasMine = reaction.users?.some((u) => u.email === userEmail);
-                return (
-                    <button
-                        key={reaction.emoji}
-                        type="button"
-                        onClick={() => onReact(reaction.emoji)}
-                        className={cn(
-                            'inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 text-xs transition-colors',
-                            hasMine
-                                ? 'border-primary/50 bg-primary/15'
-                                : 'border-border/60 bg-muted/40 hover:bg-muted'
-                        )}
-                    >
-                        <span>{reaction.emoji}</span>
-                        <span className="text-muted-foreground">{count}</span>
-                    </button>
-                );
-            })}
-        </div>
     );
 }
 
@@ -239,6 +196,7 @@ export default function Chat({ pollId, onReply, pollCreatorEmail }: ChatProps) {
     const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
     const [messageToDelete, setMessageToDelete] = useState<string | null>(null);
     const [reactionPickerMessageId, setReactionPickerMessageId] = useState<string | null>(null);
+    const [profilePreview, setProfilePreview] = useState<ProfilePreviewUser | null>(null);
     const messageRefs = useRef<Map<string, HTMLDivElement>>(new Map());
     const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const { getUser } = useKindeBrowserClient();
@@ -444,6 +402,10 @@ export default function Chat({ pollId, onReply, pollCreatorEmail }: ChatProps) {
             onOpenChange={(open) => !open && setMessageToDelete(null)}
             onDeleted={applyDeletedLocally}
         />
+        <ProfileImagePreview
+            user={profilePreview}
+            onOpenChange={(open) => !open && setProfilePreview(null)}
+        />
         <div className="space-y-5 pb-2">
             {messages.map((message) => {
                 const isOwn = user?.email === message?.user?.email;
@@ -472,12 +434,28 @@ export default function Chat({ pollId, onReply, pollCreatorEmail }: ChatProps) {
                                 'ring-2 ring-primary/60 ring-offset-2 ring-offset-background'
                         )}
                     >
-                        <Avatar className="w-9 h-9 border shrink-0 mb-0.5">
-                            <AvatarImage src={message?.user?.profile} alt="" />
-                            <AvatarFallback className="text-xs">
-                                {message?.user?.username?.[0]?.toUpperCase()}
-                            </AvatarFallback>
-                        </Avatar>
+                        <button
+                            type="button"
+                            className="shrink-0 mb-0.5 rounded-full ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                            onClick={() => {
+                                const username = message?.user?.username;
+                                if (!username) {
+                                    return;
+                                }
+                                setProfilePreview({
+                                    username,
+                                    profile: message.user?.profile,
+                                });
+                            }}
+                            aria-label={`View ${message?.user?.username ?? "user"}'s profile photo`}
+                        >
+                            <Avatar className="w-9 h-9 border cursor-pointer hover:opacity-90 transition-opacity">
+                                <AvatarImage src={message?.user?.profile} alt="" />
+                                <AvatarFallback className="text-xs">
+                                    {message?.user?.username?.[0]?.toUpperCase()}
+                                </AvatarFallback>
+                            </Avatar>
+                        </button>
 
                         <div
                             className={cn(
@@ -541,11 +519,12 @@ export default function Chat({ pollId, onReply, pollCreatorEmail }: ChatProps) {
                             </div>
 
                             {!message.isDeleted && (
-                                <MessageReactions
+                                <MessageReactionsBar
                                     message={message}
                                     userEmail={user?.email}
                                     onReact={(emoji) => message._id && handleReaction(message._id, emoji)}
                                     isOwn={isOwn}
+                                    reacting={reactingId === messageId}
                                 />
                             )}
                         </div>
