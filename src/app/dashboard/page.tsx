@@ -11,7 +11,10 @@ import { IPoll } from "@/types/poll";
 
 async function getPolls(): Promise<IPoll[]> {
   await connectToMongoDB();
-  const polls = await Poll.find({}).sort({ totalVotes: -1 }).lean();
+  const polls = await Poll.find({})
+    .sort({ totalVotes: -1 })
+    .populate("createdBy", "email username")
+    .lean();
   return JSON.parse(JSON.stringify(polls)) as IPoll[];
 }
 

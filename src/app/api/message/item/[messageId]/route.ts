@@ -3,8 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectToMongoDB } from "@/lib/mongodb";
 import Message from "@/models/Message";
 import Poll from "@/models/Poll";
-import { getAuthenticatedDbUser } from "@/lib/pollAuth";
-import { Types } from "mongoose";
+import { resolveDbUser } from "@/lib/pollAuth";
 
 const NEXT_PUBLIC_PUSHER_KEY = "a11ad6345f89215d641d";
 const NEXT_PUBLIC_PUSHER_CLUSTER = "ap2";
@@ -19,13 +18,27 @@ const pusher = new Pusher({
   useTLS: true,
 });
 
+async function readEmail(req: NextRequest) {
+  const fromQuery = req.nextUrl.searchParams.get("email");
+  if (fromQuery) {
+    return fromQuery;
+  }
+  try {
+    const body = await req.json();
+    return body?.email as string | undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: { messageId: string } }
 ) {
   try {
     await connectToMongoDB();
-    const dbUser = await getAuthenticatedDbUser();
+    const email = await readEmail(req);
+    const dbUser = await resolveDbUser(email);
     if (!dbUser) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -37,7 +50,7 @@ export async function DELETE(
     }
 
     if (message.isDeleted) {
-      return NextResponse.json({ error: "Message already deleted" }, { status: 400 });
+      return NextResponse.json({ messageId, isDeleted: true }, { status: 200 });
     }
 
     const poll = await Poll.findById(message.poll);
@@ -45,10 +58,10 @@ export async function DELETE(
       return NextResponse.json({ error: "Poll not found" }, { status: 404 });
     }
 
-    const isAuthor = message.user.equals(dbUser._id as Types.ObjectId);
+    const userId = dbUser._id.toString();
+    const isAuthor = message.user.toString() === userId;
     const isCreator =
-      poll.createdBy != null &&
-      poll.createdBy.equals(dbUser._id as Types.ObjectId);
+      poll.createdBy != null && poll.createdBy.toString() === userId;
 
     if (!isAuthor && !isCreator) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -62,14 +75,19 @@ export async function DELETE(
 
     const pollId = message.poll.toString();
 
-    await pusher.trigger("poll-channel", "message-deleted", {
-      pollId,
-      messageId,
-      isDeleted: true,
-    });
+    try {
+      await pusher.trigger("poll-channel", "message-deleted", {
+        pollId,
+        messageId,
+        isDeleted: true,
+      });
+    } catch {
+      // Message is saved; realtime is best-effort
+    }
 
     return NextResponse.json({ messageId, isDeleted: true }, { status: 200 });
-  } catch {
+  } catch (error) {
+    console.error("Delete message error:", error);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }
