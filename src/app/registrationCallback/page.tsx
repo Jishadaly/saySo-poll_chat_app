@@ -13,31 +13,38 @@ export default function Page() {
   const router = useRouter();
 
   useEffect(() => {
+    if (!isAuthenticated) return;
 
-    if (isAuthenticated) {
-      const user = getUser();
+    const user = getUser();
+    if (!user?.email) return;
 
-      const storeUser = async () => {
-        try {
-          const response = await axios.post('/api/user', {
-            email: user?.email,
-            name: user?.given_name,
-            picture: user?.picture,
+    let cancelled = false;
 
-          });
-
-          toast.success(`${user?.given_name} logged in`);
-          router.push('/dashboard');
-
-
-        } catch (error) {
-          toast.error('Registration failed, please register again')
+    const storeUser = async () => {
+      try {
+        await axios.post('/api/user', {
+          email: user.email,
+          name: user.given_name,
+          picture: user.picture,
+        });
+        if (!cancelled) {
+          toast.success(`${user.given_name ?? 'You'} logged in`);
+          router.replace('/dashboard');
         }
-      };
+      } catch {
+        if (!cancelled) {
+          toast.error('Could not sync your profile, continuing to dashboard');
+          router.replace('/dashboard');
+        }
+      }
+    };
 
-      storeUser();
-    }
-  }, [isAuthenticated, getUser]);
+    storeUser();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, getUser, router]);
 
 
   return (

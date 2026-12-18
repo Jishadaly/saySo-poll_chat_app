@@ -2,22 +2,16 @@
 import Header from "@/components/Header"
 import Main from "@/components/Main";
 import { getKindeServerSession } from "@kinde-oss/kinde-auth-nextjs/server";
-import { Button } from "@/components/ui/button";
-import { LoginLink, RegisterLink } from '@kinde-oss/kinde-auth-nextjs'; // Adjust import paths as needed
+import { redirect } from "next/navigation";
+import Poll from "@/models/Poll";
+import { connectToMongoDB } from "@/lib/mongodb";
+import { IPoll } from "@/types/poll";
 
 
-async function getPolls() {
-  // Fetch the polls data from your API
-  const response = await fetch(`${process.env.API_URL}/api/polls`, {
-    cache: 'no-store', 
-  });
-
-  if (!response) {
-    throw new Error("Failed to fetch polls");
-  }
-  
-  const polls = await response.json();
-  return polls;
+async function getPolls(): Promise<IPoll[]> {
+  await connectToMongoDB();
+  const polls = await Poll.find({}).sort({ totalVotes: -1 }).lean();
+  return JSON.parse(JSON.stringify(polls)) as IPoll[];
 }
 
 export default async function Page(){
@@ -25,40 +19,18 @@ export default async function Page(){
   const { isAuthenticated , getUser } =  getKindeServerSession();
   
   const user = await getUser();
+  const authenticated = await isAuthenticated();
 
-  if ( !isAuthenticated() && !user ) {
-      return(
-        <div className="flex flex-col items-center justify-center h-screen">
-        <h1 className="text-2xl font-semibold mb-4">
-          Welcome! Please sign up or log in to continue.
-        </h1>
-
-        { 
-
-        /* <div className="flex space-x-4">
-          <LoginLink
-            postLoginRedirectURL={process.env.KINDE_POST_LOGIN_REDIRECT_URL}
-            className="text-sm font-medium hover:underline underline-offset-4"
-          >
-            Sign in
-          </LoginLink>
-          <RegisterLink
-            orgCode="org_58532118368"
-            postLoginRedirectURL="/registrationCallback"
-            className="text-sm font-medium hover:underline underline-offset-4"
-          >
-            Sign up
-          </RegisterLink>
-        </div> */
-
-        }
-
-        <Button className="mt-4">Learn More</Button>
-      </div>
-      );
+  if (!authenticated || !user) {
+    redirect("/");
   }
 
-  const polls = await getPolls();
+  let polls: IPoll[] = [];
+  try {
+    polls = await getPolls();
+  } catch {
+    polls = [];
+  }
 
   return (
     <div className="flex flex-col h-screen">

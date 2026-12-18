@@ -22,6 +22,7 @@ export default function PollList({ initalPolls, setSelectedPollId }: PollListPro
     const [searchQuery, setSearchQuery] = useState('');
 
     useEffect(() => {
+        if (!Array.isArray(initalPolls)) return;
         initalPolls.forEach((poll) => addPoll(poll));
     }, [initalPolls, addPoll]);
 
