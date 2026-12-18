@@ -16,7 +16,7 @@ export async function GET(req: Request,{ params }: { params: { id: string } } ) 
         })
             .populate({
                 path: "parentMessage",
-                select: "text user",
+                select: "_id text user isDeleted",
                 populate: { path: "user", select: "username email" },
             })
             .populate({

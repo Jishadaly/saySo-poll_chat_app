@@ -15,6 +15,7 @@ import { EmojiIcon } from './ui/EmojyIcon'
 import { IMessage } from '@/types/message'
 import { useChatContext } from '@/context/ChatContext'
 import { DeleteChatAlert } from './DeleteChatAlert'
+import { SaysoLoader } from './SaysoLoader'
 
 
 interface DiscussionProps {
@@ -119,7 +120,11 @@ export default function Discussion({ pollId, onPollDeleted, onBack }: Discussion
     poll?.createdBy?.email != null && poll.createdBy.email === email;
 
   if (loading) {
-    return <div className="flex-1 flex justify-center items-center min-h-0"> <Loader2 className="md:h-12 md:w-12 animate-spin" />  </div>;
+    return (
+      <div className="flex-1 flex flex-col min-h-0 min-w-0">
+        <SaysoLoader message="Loading discussion…" fullScreen={false} className="flex-1" />
+      </div>
+    );
   }
 
   if (error) {
@@ -153,7 +158,11 @@ export default function Discussion({ pollId, onPollDeleted, onBack }: Discussion
                 <DeleteChatAlert pollId={pollId} onCleared={handleChatCleared} />
               )}
             </div>
-            <Chat pollId={pollId} onReply={setReplyTo} />
+            <Chat
+              pollId={pollId}
+              onReply={setReplyTo}
+              pollCreatorEmail={poll?.createdBy?.email}
+            />
           </div>
         </div>
 

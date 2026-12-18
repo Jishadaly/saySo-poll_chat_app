@@ -6,6 +6,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { Button } from './ui/button'
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { ModeToggle } from "./ModeToggle";
+import { StartWithSaysoButton } from "./StartWithSaysoButton";
 
 export async function Component() {
   const { isAuthenticated, getUser } = getKindeServerSession();
@@ -67,14 +68,7 @@ export async function Component() {
                 {(await isAuthenticated()) ? (
 
                   <div className="flex flex-col gap-2 min-[400px]:flex-row">
-
-                    <Link
-                      href="/dashboard"
-                      className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-8 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
-                      prefetch={false}
-                    >
-                      Start with Sayso
-                    </Link>
+                    <StartWithSaysoButton />
                   </div>
 
                 ) : (

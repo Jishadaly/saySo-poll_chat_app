@@ -5,7 +5,8 @@ import { useKindeBrowserClient } from '@kinde-oss/kinde-auth-nextjs';
 import { useChatContext } from '@/context/ChatContext';
 import pusherJs from 'pusher-js';
 import { Button } from './ui/button';
-import { Loader2, Reply, Smile } from 'lucide-react';
+import { Loader2, Reply, Smile, Trash2 } from 'lucide-react';
+import { DeleteMessageAlert } from '@/components/DeleteMessageAlert';
 import { IMessage } from '@/types/message';
 import {
     DropdownMenu,
@@ -14,23 +15,57 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
+import { SaysoLoader } from '@/components/SaysoLoader';
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '🔥', '🎉', '👀', '💯', '🙏'];
+
+const DELETED_LABEL = "This message was deleted";
 
 interface ChatProps {
     pollId: string;
     onReply: (message: IMessage) => void;
+    pollCreatorEmail?: string | null;
 }
 
-function ReplyPreview({ parent }: { parent: IMessage['parentMessage'] }) {
-    if (!parent?.text) {
+function ReplyPreview({
+    parent,
+    onJumpToMessage,
+}: {
+    parent: IMessage['parentMessage'];
+    onJumpToMessage?: (messageId: string) => void;
+}) {
+    if (!parent) {
         return null;
     }
+
+    if (parent.isDeleted) {
+        return (
+            <div className="mb-2 rounded-md bg-background/50 px-2 py-1.5 text-xs border-l-2 border-muted-foreground/40 italic text-muted-foreground">
+                {DELETED_LABEL}
+            </div>
+        );
+    }
+
+    if (!parent.text) {
+        return null;
+    }
+
+    const parentId = parent._id;
+    const canJump = Boolean(parentId && onJumpToMessage);
+
     return (
-        <div className="mb-2 rounded-md bg-background/50 px-2 py-1.5 text-xs border-l-2 border-primary/80">
+        <button
+            type="button"
+            disabled={!canJump}
+            onClick={() => parentId && onJumpToMessage?.(parentId)}
+            className={cn(
+                'mb-2 w-full rounded-md bg-background/50 px-2 py-1.5 text-xs text-left border-l-2 border-primary/80',
+                canJump && 'cursor-pointer hover:bg-background/80 transition-colors active:scale-[0.99]'
+            )}
+        >
             <span className="font-medium text-primary">{parent.user?.username ?? 'User'}</span>
             <span className="block text-muted-foreground truncate">{parent.text}</span>
-        </div>
+        </button>
     );
 }
 
@@ -84,16 +119,24 @@ function MessageReactions({
 function MessageActions({
     message,
     isOwn,
+    canDelete,
     onReply,
     onReact,
+    onDelete,
     reacting,
 }: {
     message: IMessage;
     isOwn: boolean;
+    canDelete: boolean;
     onReply: () => void;
     onReact: (emoji: string) => void;
+    onDelete: () => void;
     reacting: boolean;
 }) {
+    if (message.isDeleted) {
+        return null;
+    }
+
     return (
         <div
             className={cn(
@@ -150,13 +193,25 @@ function MessageActions({
                         ))}
                     </DropdownMenuContent>
                 </DropdownMenu>
+                {canDelete && (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 rounded-full text-destructive hover:text-destructive"
+                        title="Delete message"
+                        onClick={onDelete}
+                    >
+                        <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                )}
                 {reacting && <Loader2 className="h-3.5 w-3.5 animate-spin mx-1" />}
             </div>
         </div>
     );
 }
 
-export default function Chat({ pollId, onReply }: ChatProps) {
+export default function Chat({ pollId, onReply, pollCreatorEmail }: ChatProps) {
 
     const { messages, setMessages } = useChatContext();
     const [loading, setLoading] = useState<boolean>(true);
@@ -165,12 +220,44 @@ export default function Chat({ pollId, onReply }: ChatProps) {
     const [typing, setTyping] = useState<boolean | null>(null);
     const [typingUser, setTypingUser] = useState<string | null>(null);
     const [reactingId, setReactingId] = useState<string | null>(null);
+    const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
+    const [messageToDelete, setMessageToDelete] = useState<string | null>(null);
+    const messageRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+    const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const { getUser } = useKindeBrowserClient();
     const user = getUser();
 
     const scrollToBottom = () => {
         messageEndref.current?.scrollIntoView({ behavior: 'smooth' });
     };
+
+    const scrollToMessage = (messageId: string) => {
+        const el =
+            messageRefs.current.get(messageId) ??
+            document.getElementById(`msg-${messageId}`);
+
+        if (!el) {
+            return;
+        }
+
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+        if (highlightTimeoutRef.current) {
+            clearTimeout(highlightTimeoutRef.current);
+        }
+        setHighlightedMessageId(messageId);
+        highlightTimeoutRef.current = setTimeout(() => {
+            setHighlightedMessageId(null);
+        }, 1600);
+    };
+
+    useEffect(() => {
+        return () => {
+            if (highlightTimeoutRef.current) {
+                clearTimeout(highlightTimeoutRef.current);
+            }
+        };
+    }, []);
 
     const handleReaction = async (messageId: string, emoji: string) => {
         if (!user?.email || reactingId) {
@@ -242,6 +329,30 @@ export default function Chat({ pollId, onReply }: ChatProps) {
             );
         });
 
+        channel.bind('message-deleted', (data: { pollId: string; messageId: string; isDeleted: boolean }) => {
+            if (data.pollId !== pollId) {
+                return;
+            }
+            setMessages((prev: IMessage[] | null) =>
+                (prev ?? []).map((m) => {
+                    if (m._id === data.messageId) {
+                        return { ...m, isDeleted: true, text: '', reactions: [] };
+                    }
+                    if (m.parentMessage?._id === data.messageId) {
+                        return {
+                            ...m,
+                            parentMessage: {
+                                ...m.parentMessage,
+                                isDeleted: true,
+                                text: '',
+                            },
+                        };
+                    }
+                    return m;
+                })
+            );
+        });
+
         channel.bind('user-typing', (data: { email?: string; name?: string }) => {
             if (data?.email !== user?.email) {
                 setTyping(true);
@@ -264,11 +375,7 @@ export default function Chat({ pollId, onReply }: ChatProps) {
 
 
     if (loading) {
-        return (
-            <div className="flex justify-center items-center py-16">
-                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-            </div>
-        );
+        return <SaysoLoader message="Loading messages…" fullScreen={false} />;
     }
 
     if (error) {
@@ -285,17 +392,61 @@ export default function Chat({ pollId, onReply }: ChatProps) {
         );
     }
 
+    const applyDeletedLocally = (id: string) => {
+        setMessages((prev: IMessage[] | null) =>
+            (prev ?? []).map((m) => {
+                if (m._id === id) {
+                    return { ...m, isDeleted: true, text: '', reactions: [] };
+                }
+                if (m.parentMessage?._id === id) {
+                    return {
+                        ...m,
+                        parentMessage: {
+                            ...m.parentMessage,
+                            isDeleted: true,
+                            text: '',
+                        },
+                    };
+                }
+                return m;
+            })
+        );
+    };
+
     return (
+        <>
+        <DeleteMessageAlert
+            open={messageToDelete !== null}
+            messageId={messageToDelete}
+            onOpenChange={(open) => !open && setMessageToDelete(null)}
+            onDeleted={applyDeletedLocally}
+        />
         <div className="space-y-5 pb-2">
             {messages.map((message) => {
                 const isOwn = user?.email === message?.user?.email;
+                const isPollCreator =
+                    pollCreatorEmail != null && pollCreatorEmail === user?.email;
+                const canDelete = !message.isDeleted && (isOwn || isPollCreator);
+
+                const messageId = message._id;
 
                 return (
                     <div
-                        key={message._id ?? message.time}
+                        key={messageId ?? message.time}
+                        id={messageId ? `msg-${messageId}` : undefined}
+                        ref={(node) => {
+                            if (!messageId) return;
+                            if (node) {
+                                messageRefs.current.set(messageId, node);
+                            } else {
+                                messageRefs.current.delete(messageId);
+                            }
+                        }}
                         className={cn(
-                            'flex gap-2.5 items-end',
-                            isOwn ? 'flex-row-reverse' : 'flex-row'
+                            'flex gap-2.5 items-end scroll-mt-4 rounded-xl transition-shadow duration-300',
+                            isOwn ? 'flex-row-reverse' : 'flex-row',
+                            highlightedMessageId === messageId &&
+                                'ring-2 ring-primary/60 ring-offset-2 ring-offset-background'
                         )}
                     >
                         <Avatar className="w-9 h-9 border shrink-0 mb-0.5">
@@ -314,8 +465,10 @@ export default function Chat({ pollId, onReply }: ChatProps) {
                             <MessageActions
                                 message={message}
                                 isOwn={isOwn}
+                                canDelete={canDelete}
                                 onReply={() => onReply(message)}
                                 onReact={(emoji) => message._id && handleReaction(message._id, emoji)}
+                                onDelete={() => message._id && setMessageToDelete(message._id)}
                                 reacting={reactingId === message._id}
                             />
 
@@ -330,21 +483,35 @@ export default function Chat({ pollId, onReply }: ChatProps) {
                                     'px-3.5 py-2.5 text-sm shadow-sm',
                                     isOwn
                                         ? 'rounded-2xl rounded-br-md bg-secondary text-secondary-foreground'
-                                        : 'rounded-2xl rounded-bl-md bg-card border border-border/50'
+                                        : 'rounded-2xl rounded-bl-md bg-card border border-border/50',
+                                    message.isDeleted && 'opacity-90'
                                 )}
                             >
-                                <ReplyPreview parent={message.parentMessage} />
-                                <p className="whitespace-pre-wrap break-words leading-relaxed">
-                                    {message.text}
-                                </p>
+                                {!message.isDeleted && (
+                                    <ReplyPreview
+                                        parent={message.parentMessage}
+                                        onJumpToMessage={scrollToMessage}
+                                    />
+                                )}
+                                {message.isDeleted ? (
+                                    <p className="italic text-muted-foreground text-sm leading-relaxed">
+                                        {DELETED_LABEL}
+                                    </p>
+                                ) : (
+                                    <p className="whitespace-pre-wrap break-words leading-relaxed">
+                                        {message.text}
+                                    </p>
+                                )}
                             </div>
 
-                            <MessageReactions
-                                message={message}
-                                userEmail={user?.email}
-                                onReact={(emoji) => message._id && handleReaction(message._id, emoji)}
-                                isOwn={isOwn}
-                            />
+                            {!message.isDeleted && (
+                                <MessageReactions
+                                    message={message}
+                                    userEmail={user?.email}
+                                    onReact={(emoji) => message._id && handleReaction(message._id, emoji)}
+                                    isOwn={isOwn}
+                                />
+                            )}
                         </div>
                     </div>
                 );
@@ -358,5 +525,6 @@ export default function Chat({ pollId, onReply }: ChatProps) {
 
             <div ref={messageEndref} className="h-px shrink-0" aria-hidden />
         </div>
+        </>
     );
 }

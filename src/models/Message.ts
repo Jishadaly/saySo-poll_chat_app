@@ -15,6 +15,7 @@ export interface IMessage extends Document {
   time: Date;
   parentMessage?: Types.ObjectId | IMessage;
   reactions: IMessageReaction[];
+  isDeleted?: boolean;
 }
 
 
@@ -28,6 +29,7 @@ const messageSchema = new Schema<IMessage>({
     emoji: { type: String, required: true },
     users: [{ type: Types.ObjectId, ref: 'User' }],
   }],
+  isDeleted: { type: Boolean, default: false },
 });
 
 

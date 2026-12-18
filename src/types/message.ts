@@ -15,7 +15,9 @@ export interface IMessage {
       _id?: string;
       text?: string;
       user?: IUser;
+      isDeleted?: boolean;
     };
     reactions?: IMessageReaction[];
+    isDeleted?: boolean;
     __v?: number;
   }

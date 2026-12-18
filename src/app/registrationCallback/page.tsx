@@ -5,7 +5,7 @@ import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs";
 import axios from 'axios';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
-import Loading from '../Loading';
+import { SaysoLoader } from '@/components/SaysoLoader';
 
 export default function Page() {
   const { getUser, isAuthenticated } = useKindeBrowserClient();
@@ -47,11 +47,7 @@ export default function Page() {
   }, [isAuthenticated, getUser, router]);
 
 
-  return (
-
-    <Loading />
-
-  )
+  return <SaysoLoader message="Setting up your Sayso account…" />;
 }
 
 

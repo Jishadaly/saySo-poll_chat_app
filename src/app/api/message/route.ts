@@ -25,7 +25,7 @@ async function formatMessageForClient(messageId: string) {
     })
     .populate({
       path: "parentMessage",
-      select: "text user",
+      select: "_id text user isDeleted",
       populate: { path: "user", select: "username email" },
     })
     .populate({
@@ -46,6 +46,7 @@ async function formatMessageForClient(messageId: string) {
     user: plain.user,
     parentMessage: plain.parentMessage,
     reactions: plain.reactions ?? [],
+    isDeleted: Boolean(plain.isDeleted),
   };
 }
 
