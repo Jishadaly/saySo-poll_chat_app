@@ -158,7 +158,11 @@ export default function Discussion({ pollId, onPollDeleted, onBack }: Discussion
                 <DeleteChatAlert pollId={pollId} onCleared={handleChatCleared} />
               )}
             </div>
-            <Chat pollId={pollId} onReply={setReplyTo} />
+            <Chat
+              pollId={pollId}
+              onReply={setReplyTo}
+              pollCreatorEmail={poll?.createdBy?.email}
+            />
           </div>
         </div>
 

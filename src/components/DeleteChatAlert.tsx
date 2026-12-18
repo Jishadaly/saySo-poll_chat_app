@@ -55,9 +55,18 @@ export function DeleteChatAlert({ pollId, onCleared, trigger }: DeleteChatAlertP
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete entire chat?</AlertDialogTitle>
-          <AlertDialogDescription>
-            This will permanently remove all messages in this discussion. The poll and votes will stay.
-            Only the poll creator can delete the chat. This cannot be undone.
+          <AlertDialogDescription asChild>
+            <div className="space-y-2 text-sm text-muted-foreground">
+              <p>
+                This will permanently remove all messages in this discussion. The poll and votes will stay.
+                Only the poll creator can delete the chat. This cannot be undone.
+              </p>
+              <p className="text-xs">
+                To remove a single message instead, use delete on that message — others will see{" "}
+                <span className="italic text-foreground/80">&quot;This message was deleted&quot;</span>{" "}
+                in its place.
+              </p>
+            </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
