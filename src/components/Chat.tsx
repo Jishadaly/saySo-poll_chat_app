@@ -146,7 +146,7 @@ function MessageActions({
     return (
         <div
             className={cn(
-                'pointer-events-none absolute bottom-full z-20 mb-1 opacity-0 transition-opacity',
+                'pointer-events-none absolute top-0 z-20 -translate-y-full opacity-0 transition-opacity',
                 'group-hover/message:pointer-events-auto group-hover/message:opacity-100',
                 'group-focus-within/message:pointer-events-auto group-focus-within/message:opacity-100',
                 isOwn ? 'right-0' : 'left-0'
@@ -156,8 +156,8 @@ function MessageActions({
                 <div
                     ref={reactionPickerRef}
                     className={cn(
-                        'pointer-events-auto absolute bottom-full mb-2 z-50 shadow-xl rounded-lg overflow-hidden',
-                        isOwn ? 'right-0' : 'left-0'
+                        'pointer-events-auto absolute bottom-full left-0 right-0 mb-1.5 flex z-50 shadow-xl rounded-lg overflow-hidden',
+                        isOwn ? 'justify-end' : 'justify-start'
                     )}
                 >
                     <EmojiPicker
@@ -485,23 +485,6 @@ export default function Chat({ pollId, onReply, pollCreatorEmail }: ChatProps) {
                                 isOwn ? 'items-end' : 'items-start'
                             )}
                         >
-                            <MessageActions
-                                message={message}
-                                isOwn={isOwn}
-                                canDelete={canDelete}
-                                onReply={() => onReply(message)}
-                                onReact={(emoji) => message._id && handleReaction(message._id, emoji)}
-                                onDelete={() => message._id && setMessageToDelete(message._id)}
-                                reacting={reactingId === message._id}
-                                showReactionPicker={reactionPickerMessageId === messageId}
-                                onToggleReactionPicker={() =>
-                                    setReactionPickerMessageId((cur) =>
-                                        cur === messageId ? null : messageId ?? null
-                                    )
-                                }
-                                onCloseReactionPicker={() => setReactionPickerMessageId(null)}
-                            />
-
                             {!isOwn && (
                                 <span className="text-xs font-medium text-muted-foreground mb-1 px-1">
                                     {message?.user?.username}
@@ -510,11 +493,33 @@ export default function Chat({ pollId, onReply, pollCreatorEmail }: ChatProps) {
 
                             <div
                                 className={cn(
+                                    'relative group/bubble',
+                                    message.isDeleted && 'opacity-90'
+                                )}
+                            >
+                                <MessageActions
+                                    message={message}
+                                    isOwn={isOwn}
+                                    canDelete={canDelete}
+                                    onReply={() => onReply(message)}
+                                    onReact={(emoji) => message._id && handleReaction(message._id, emoji)}
+                                    onDelete={() => message._id && setMessageToDelete(message._id)}
+                                    reacting={reactingId === message._id}
+                                    showReactionPicker={reactionPickerMessageId === messageId}
+                                    onToggleReactionPicker={() =>
+                                        setReactionPickerMessageId((cur) =>
+                                            cur === messageId ? null : messageId ?? null
+                                        )
+                                    }
+                                    onCloseReactionPicker={() => setReactionPickerMessageId(null)}
+                                />
+
+                            <div
+                                className={cn(
                                     'px-3.5 py-2.5 text-sm shadow-sm',
                                     isOwn
                                         ? 'rounded-2xl rounded-br-md bg-secondary text-secondary-foreground'
-                                        : 'rounded-2xl rounded-bl-md bg-card border border-border/50',
-                                    message.isDeleted && 'opacity-90'
+                                        : 'rounded-2xl rounded-bl-md bg-card border border-border/50'
                                 )}
                             >
                                 {!message.isDeleted && (
@@ -532,6 +537,7 @@ export default function Chat({ pollId, onReply, pollCreatorEmail }: ChatProps) {
                                         {message.text}
                                     </p>
                                 )}
+                            </div>
                             </div>
 
                             {!message.isDeleted && (

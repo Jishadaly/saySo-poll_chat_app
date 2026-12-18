@@ -6,7 +6,7 @@ import { ModeToggle } from './ModeToggle'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Button } from './ui/button'
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
-import { LogoutLink } from '@kinde-oss/kinde-auth-nextjs/components'
+import { LogoutMenuItem } from '@/components/LogoutMenuItem'
 import { getKindeServerSession } from '@kinde-oss/kinde-auth-nextjs/server'
 
 export default async function Header() {
@@ -37,7 +37,7 @@ export default async function Header() {
                         <DropdownMenuItem>{user ? user.given_name : 'user'}</DropdownMenuItem>
                         {/* <DropdownMenuItem>Settings</DropdownMenuItem> */}
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem asChild ><LogoutLink><span className="cursor-pointer 0 70% 35.3% text-red-600">Logout</span></LogoutLink></DropdownMenuItem>
+                        <LogoutMenuItem />
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
