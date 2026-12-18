@@ -6,13 +6,14 @@ import {
     DrawerTrigger,
 } from "@/components/ui/drawer"
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog"
+    AlertDialog,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -117,14 +118,18 @@ export function PollDrower({ poll, onPollDeleted, onChatCleared }: PollDrowerPro
             await axios.delete(`/api/polls/${pollId}${scope}`);
             setDeleteAction(null);
             if (deleteAction === "chat") {
-                toast.success("Chat cleared");
+                toast.success("Chat deleted");
                 onChatCleared?.();
             } else {
                 toast.success("Poll deleted");
                 onPollDeleted?.();
             }
         } catch {
-            toast.error(deleteAction === "chat" ? "Failed to clear chat" : "Failed to delete poll");
+            toast.error(
+                deleteAction === "chat"
+                    ? "Failed to delete chat. Only the poll creator can do this."
+                    : "Failed to delete poll"
+            );
         } finally {
             setIsDeleting(false);
         }
@@ -151,7 +156,7 @@ export function PollDrower({ poll, onPollDeleted, onChatCleared }: PollDrowerPro
                                 <DropdownMenuContent align="end">
                                     <DropdownMenuItem onClick={() => setDeleteAction("chat")}>
                                         <Trash2 className="mr-2 h-4 w-4" />
-                                        Clear chat
+                                        Delete chat
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
                                         className="text-destructive focus:text-destructive"
@@ -224,35 +229,36 @@ export function PollDrower({ poll, onPollDeleted, onChatCleared }: PollDrowerPro
             </DrawerContent>
         </Drawer>
 
-        <Dialog open={deleteAction !== null} onOpenChange={(open) => !open && !isDeleting && setDeleteAction(null)}>
-            <DialogContent className="sm:max-w-md">
-                <DialogHeader>
-                    <DialogTitle>
-                        {deleteAction === "chat" ? "Clear this chat?" : "Delete this poll?"}
-                    </DialogTitle>
-                    <DialogDescription>
+        <AlertDialog
+            open={deleteAction !== null}
+            onOpenChange={(open) => !open && !isDeleting && setDeleteAction(null)}
+        >
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>
+                        {deleteAction === "chat" ? "Delete entire chat?" : "Delete this poll?"}
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
                         {deleteAction === "chat"
-                            ? "All messages in this discussion will be permanently removed. Only you as the creator can do this."
-                            : "This will delete the poll, its options, and all messages. This cannot be undone."}
-                    </DialogDescription>
-                </DialogHeader>
-                <DialogFooter className="gap-2 sm:gap-0">
-                    <Button variant="outline" onClick={() => setDeleteAction(null)} disabled={isDeleting}>
-                        Cancel
-                    </Button>
+                            ? "All messages will be permanently removed. The poll and votes remain. Only the poll creator can delete the chat."
+                            : "This will delete the poll, its options, and all messages. Only the poll creator can do this. This cannot be undone."}
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
                     <Button variant="destructive" onClick={confirmDelete} disabled={isDeleting}>
                         {isDeleting ? (
                             <>
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                {deleteAction === "chat" ? "Clearing..." : "Deleting..."}
+                                {deleteAction === "chat" ? "Deleting…" : "Deleting…"}
                             </>
                         ) : (
-                            deleteAction === "chat" ? "Clear chat" : "Delete poll"
+                            deleteAction === "chat" ? "Delete chat" : "Delete poll"
                         )}
                     </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
         </>
     )
 }
