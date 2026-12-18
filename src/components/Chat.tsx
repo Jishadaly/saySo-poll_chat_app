@@ -10,6 +10,7 @@ import { DeleteMessageAlert } from '@/components/DeleteMessageAlert';
 import { IMessage } from '@/types/message';
 import { cn } from '@/lib/utils';
 import { SaysoLoader } from '@/components/SaysoLoader';
+import { ProfileImagePreview, ProfilePreviewUser } from '@/components/ProfileImagePreview';
 import EmojiPicker, { Theme } from 'emoji-picker-react';
 import { useClickOutside } from '@/hooks/useClickOutside';
 
@@ -239,6 +240,7 @@ export default function Chat({ pollId, onReply, pollCreatorEmail }: ChatProps) {
     const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
     const [messageToDelete, setMessageToDelete] = useState<string | null>(null);
     const [reactionPickerMessageId, setReactionPickerMessageId] = useState<string | null>(null);
+    const [profilePreview, setProfilePreview] = useState<ProfilePreviewUser | null>(null);
     const messageRefs = useRef<Map<string, HTMLDivElement>>(new Map());
     const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const { getUser } = useKindeBrowserClient();
@@ -444,6 +446,10 @@ export default function Chat({ pollId, onReply, pollCreatorEmail }: ChatProps) {
             onOpenChange={(open) => !open && setMessageToDelete(null)}
             onDeleted={applyDeletedLocally}
         />
+        <ProfileImagePreview
+            user={profilePreview}
+            onOpenChange={(open) => !open && setProfilePreview(null)}
+        />
         <div className="space-y-5 pb-2">
             {messages.map((message) => {
                 const isOwn = user?.email === message?.user?.email;
@@ -472,12 +478,28 @@ export default function Chat({ pollId, onReply, pollCreatorEmail }: ChatProps) {
                                 'ring-2 ring-primary/60 ring-offset-2 ring-offset-background'
                         )}
                     >
-                        <Avatar className="w-9 h-9 border shrink-0 mb-0.5">
-                            <AvatarImage src={message?.user?.profile} alt="" />
-                            <AvatarFallback className="text-xs">
-                                {message?.user?.username?.[0]?.toUpperCase()}
-                            </AvatarFallback>
-                        </Avatar>
+                        <button
+                            type="button"
+                            className="shrink-0 mb-0.5 rounded-full ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                            onClick={() => {
+                                const username = message?.user?.username;
+                                if (!username) {
+                                    return;
+                                }
+                                setProfilePreview({
+                                    username,
+                                    profile: message.user?.profile,
+                                });
+                            }}
+                            aria-label={`View ${message?.user?.username ?? "user"}'s profile photo`}
+                        >
+                            <Avatar className="w-9 h-9 border cursor-pointer hover:opacity-90 transition-opacity">
+                                <AvatarImage src={message?.user?.profile} alt="" />
+                                <AvatarFallback className="text-xs">
+                                    {message?.user?.username?.[0]?.toUpperCase()}
+                                </AvatarFallback>
+                            </Avatar>
+                        </button>
 
                         <div
                             className={cn(

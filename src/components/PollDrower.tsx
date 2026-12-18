@@ -23,6 +23,45 @@ import {
 import { CheckIcon, ChevronLeft, Loader2, MoreVertical, Trash2 } from "lucide-react"
 import { IPoll } from "@/types/poll"
 import { IOption } from "@/types/options"
+
+function userVotedOnOption(option: IOption, email?: string | null): boolean {
+    if (!email) {
+        return false;
+    }
+    return option.votedUsers?.some((voter) => voter.email === email) ?? false;
+}
+
+function PollVoteStatus({
+    options,
+    userEmail,
+}: {
+    options: IOption[];
+    userEmail: string;
+}) {
+    const myOptions = options.filter((opt) => userVotedOnOption(opt, userEmail));
+    const hasVoted = myOptions.length > 0;
+
+    return (
+        <p
+            className={cn(
+                "text-sm mb-4 rounded-lg border px-3 py-2",
+                hasVoted
+                    ? "border-primary/30 bg-primary/10 text-foreground"
+                    : "border-border/60 bg-muted/40 text-muted-foreground"
+            )}
+        >
+            {hasVoted ? (
+                <>
+                    <span className="font-medium text-primary">You voted</span>
+                    {" — "}
+                    {myOptions.map((o) => o.text).join(", ")}
+                </>
+            ) : (
+                "You haven’t voted yet. Tap the check on an option to vote."
+            )}
+        </p>
+    );
+}
 import { useEffect, useState } from "react"
 import axios from "axios"
 import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs"
@@ -213,6 +252,9 @@ export function PollDrower({ poll, onChatCleared, onBack }: PollDrowerProps) {
                     {error && (
                         <p className="text-sm text-destructive">{String(error)}</p>
                     )}
+                    {!loading && options && userEmail && (
+                        <PollVoteStatus options={options} userEmail={userEmail} />
+                    )}
                     <div
                         className={cn(
                             "grid grid-cols-1 md:grid-cols-2 gap-4",
@@ -221,36 +263,65 @@ export function PollDrower({ poll, onChatCleared, onBack }: PollDrowerProps) {
                         aria-busy={votingOptionId != null}
                     >
                         {options && options.map((option: IOption) => {
+                            const isMyVote = userVotedOnOption(option, userEmail);
 
                             return (
 
-                                <div key={option._id} className="bg-card rounded-md p-4">
-                                    <div className="flex items-center justify-between mb-2">
-                                        <div className="text-sm font-medium">{option.text}</div>
-                                        <div className="text-sm font-medium">{option.percentage}%</div>
+                                <div
+                                    key={option._id}
+                                    className={cn(
+                                        "bg-card rounded-md p-4 border-2 transition-colors",
+                                        isMyVote
+                                            ? "border-primary bg-primary/5"
+                                            : "border-transparent"
+                                    )}
+                                >
+                                    <div className="flex items-center justify-between mb-2 gap-2">
+                                        <div className="text-sm font-medium flex items-center gap-2 min-w-0">
+                                            <span className="truncate">{option.text}</span>
+                                            {isMyVote && (
+                                                <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-primary bg-primary/15 px-1.5 py-0.5 rounded">
+                                                    Your vote
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div className="text-sm font-medium shrink-0">{option.percentage}%</div>
                                     </div>
                                     <div className="h-2 bg-muted rounded-full">
-                                        <div className="h-2 bg-primary rounded-full transition-all duration-500 ease-in-out" style={{ width: `${option.percentage}%` }} />
+                                        <div
+                                            className={cn(
+                                                "h-2 rounded-full transition-all duration-500 ease-in-out",
+                                                isMyVote ? "bg-primary" : "bg-primary/70"
+                                            )}
+                                            style={{ width: `${option.percentage}%` }}
+                                        />
 
                                     </div>
 
                                     <div className="flex items-center justify-between mb-2">
                                         <div>
                                             <Button
-                                                variant="ghost"
+                                                variant={isMyVote ? "default" : "ghost"}
                                                 onClick={() => handleVoteClick(option._id)}
                                                 size="icon"
                                                 className="mt-2"
                                                 disabled={votingOptionId != null}
                                                 aria-busy={votingOptionId === option._id}
+                                                aria-pressed={isMyVote}
                                             >
                                                 {votingOptionId === option._id ? (
                                                     <Loader2 className="w-5 h-5 animate-spin" />
                                                 ) : (
-                                                    <CheckIcon className="w-5 h-5" />
+                                                    <CheckIcon
+                                                        className={cn("w-5 h-5", isMyVote && "stroke-[3]")}
+                                                    />
                                                 )}
                                                 <span className="sr-only">
-                                                    {votingOptionId === option._id ? "Voting…" : "Select"}
+                                                    {votingOptionId === option._id
+                                                        ? "Voting…"
+                                                        : isMyVote
+                                                          ? "Remove your vote"
+                                                          : "Vote for this option"}
                                                 </span>
                                             </Button>
                                         </div>
