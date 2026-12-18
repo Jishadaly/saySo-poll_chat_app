@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
 
     const populated = await Message.findById(messageId).populate({
       path: "reactions.users",
-      select: "username email",
+      select: "username email profile",
     });
 
     const reactions = populated?.reactions ?? [];

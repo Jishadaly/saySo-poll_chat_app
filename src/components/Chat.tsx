@@ -14,7 +14,10 @@ import { ProfileImagePreview, ProfilePreviewUser } from '@/components/ProfileIma
 import EmojiPicker, { Theme } from 'emoji-picker-react';
 import { useClickOutside } from '@/hooks/useClickOutside';
 
-const HOVER_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+import { QUICK_REACTION_EMOJIS } from '@/lib/reactionEmojis';
+import { MessageReactionsBar } from '@/components/MessageReactionsBar';
+
+const HOVER_REACTIONS = QUICK_REACTION_EMOJIS;
 
 const DELETED_LABEL = "This message was deleted";
 
@@ -63,53 +66,6 @@ function ReplyPreview({
             <span className="font-medium text-primary">{parent.user?.username ?? 'User'}</span>
             <span className="block text-muted-foreground truncate">{parent.text}</span>
         </button>
-    );
-}
-
-function MessageReactions({
-    message,
-    userEmail,
-    onReact,
-    isOwn,
-}: {
-    message: IMessage;
-    userEmail?: string | null;
-    onReact: (emoji: string) => void;
-    isOwn: boolean;
-}) {
-    const reactions = message.reactions ?? [];
-    if (reactions.length === 0) {
-        return null;
-    }
-
-    return (
-        <div
-            className={cn(
-                'flex flex-wrap gap-1 mt-1',
-                isOwn ? 'justify-end' : 'justify-start'
-            )}
-        >
-            {reactions.map((reaction) => {
-                const count = reaction.users?.length ?? 0;
-                const hasMine = reaction.users?.some((u) => u.email === userEmail);
-                return (
-                    <button
-                        key={reaction.emoji}
-                        type="button"
-                        onClick={() => onReact(reaction.emoji)}
-                        className={cn(
-                            'inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 text-xs transition-colors',
-                            hasMine
-                                ? 'border-primary/50 bg-primary/15'
-                                : 'border-border/60 bg-muted/40 hover:bg-muted'
-                        )}
-                    >
-                        <span>{reaction.emoji}</span>
-                        <span className="text-muted-foreground">{count}</span>
-                    </button>
-                );
-            })}
-        </div>
     );
 }
 
@@ -563,11 +519,12 @@ export default function Chat({ pollId, onReply, pollCreatorEmail }: ChatProps) {
                             </div>
 
                             {!message.isDeleted && (
-                                <MessageReactions
+                                <MessageReactionsBar
                                     message={message}
                                     userEmail={user?.email}
                                     onReact={(emoji) => message._id && handleReaction(message._id, emoji)}
                                     isOwn={isOwn}
+                                    reacting={reactingId === messageId}
                                 />
                             )}
                         </div>
