@@ -29,6 +29,7 @@ import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs"
 import pusherJs from "pusher-js"
 import { toast } from "sonner"
 import { scheduleUnlockBody } from "@/lib/unlockBody"
+import { cn } from "@/lib/utils"
 
 interface PollDrowerProps {
     poll: IPoll;
@@ -44,6 +45,7 @@ export function PollDrower({ poll, onChatCleared, onBack }: PollDrowerProps) {
     const [options, setOptions] = useState<[] | null>(null);
     const [deleteChatOpen, setDeleteChatOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [votingOptionId, setVotingOptionId] = useState<string | null>(null);
     const { getUser } = useKindeBrowserClient();
     const user = getUser();
     const pollId = poll._id;
@@ -112,14 +114,22 @@ export function PollDrower({ poll, onChatCleared, onBack }: PollDrowerProps) {
       }, []);
 
     const handleVoteClick = async (optionId: string) => {
+        if (votingOptionId || !userEmail) {
+            return;
+        }
+        setVotingOptionId(optionId);
         try {
             const response = await axios.patch(`/api/options/${optionId}/${userEmail}`);
-            const updatedOptions = response.data;
-            setOptions(updatedOptions)
-        } catch (error: any) {
-            setError(error)
+            setOptions(response.data);
+        } catch (error: unknown) {
+            const message =
+                error instanceof Error ? error.message : "Failed to update your vote";
+            setError(message);
+            toast.error("Could not update your vote. Try again.");
+        } finally {
+            setVotingOptionId(null);
         }
-    }
+    };
 
     const confirmDeleteChat = async () => {
         if (isDeleting || !userEmail) {
@@ -203,9 +213,13 @@ export function PollDrower({ poll, onChatCleared, onBack }: PollDrowerProps) {
                     {error && (
                         <p className="text-sm text-destructive">{String(error)}</p>
                     )}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-
-
+                    <div
+                        className={cn(
+                            "grid grid-cols-1 md:grid-cols-2 gap-4",
+                            votingOptionId && "pointer-events-none opacity-80"
+                        )}
+                        aria-busy={votingOptionId != null}
+                    >
                         {options && options.map((option: IOption) => {
 
                             return (
@@ -222,10 +236,22 @@ export function PollDrower({ poll, onChatCleared, onBack }: PollDrowerProps) {
 
                                     <div className="flex items-center justify-between mb-2">
                                         <div>
-                                            <Button variant="ghost" onClick={() => handleVoteClick(option._id)
-                                            } size="icon" className="mt-2">
-                                                <CheckIcon className="w-5 h-5" />
-                                                <span className="sr-only">Select</span>
+                                            <Button
+                                                variant="ghost"
+                                                onClick={() => handleVoteClick(option._id)}
+                                                size="icon"
+                                                className="mt-2"
+                                                disabled={votingOptionId != null}
+                                                aria-busy={votingOptionId === option._id}
+                                            >
+                                                {votingOptionId === option._id ? (
+                                                    <Loader2 className="w-5 h-5 animate-spin" />
+                                                ) : (
+                                                    <CheckIcon className="w-5 h-5" />
+                                                )}
+                                                <span className="sr-only">
+                                                    {votingOptionId === option._id ? "Voting…" : "Select"}
+                                                </span>
                                             </Button>
                                         </div>
 

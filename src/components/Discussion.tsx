@@ -39,6 +39,7 @@ export default function Discussion({ pollId, onPollDeleted, onBack }: Discussion
   const chatScrollRef = useRef<HTMLDivElement>(null);
   const emojiPickerRef = useRef<HTMLDivElement>(null);
   const emojiButtonRef = useRef<HTMLButtonElement>(null);
+  const messageInputRef = useRef<HTMLInputElement>(null);
 
   const closeEmojiPicker = useCallback(() => setShowEmojiPicker(false), []);
   useClickOutside(emojiPickerRef, showEmojiPicker, closeEmojiPicker, [emojiButtonRef]);
@@ -78,22 +79,25 @@ export default function Discussion({ pollId, onPollDeleted, onBack }: Discussion
       return;
     }
     setIsSending(true);
+    let sent = false;
     try {
-
       await axios.post('api/message', {
         message,
         email,
         pollId,
         ...(replyTo?._id ? { parentMessageId: replyTo._id } : {}),
       });
+      sent = true;
       setMessage('');
       setReplyTo(null);
       toast.success('Message sent');
-
     } catch {
       toast.error('Failed to send message');
     } finally {
       setIsSending(false);
+      if (sent) {
+        window.setTimeout(() => messageInputRef.current?.focus(), 0);
+      }
     }
   }
 
@@ -213,6 +217,7 @@ export default function Discussion({ pollId, onPollDeleted, onBack }: Discussion
             </button>
 
             <Input
+              ref={messageInputRef}
               value={message}
               onChange={(e) => { setMessage(e.target.value); handleTyping() }}
               type="text"

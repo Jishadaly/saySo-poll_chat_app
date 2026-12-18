@@ -1,6 +1,7 @@
 "use-client"
 import Link from "next/link"
-import { RegisterLink, LoginLink, LogoutLink } from "@kinde-oss/kinde-auth-nextjs/components";
+import { RegisterLink, LoginLink } from "@kinde-oss/kinde-auth-nextjs/components";
+import { LogoutMenuItem } from "@/components/LogoutMenuItem";
 import { getKindeServerSession } from "@kinde-oss/kinde-auth-nextjs/server";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Button } from './ui/button'
@@ -43,7 +44,7 @@ export async function Component() {
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem>{user && user.given_name }</DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild ><LogoutLink><span className="cursor-pointer 0 70% 35.3% text-red-600">Logout</span></LogoutLink></DropdownMenuItem>
+                  <LogoutMenuItem />
                 </DropdownMenuContent>
               </DropdownMenu>
             </>
