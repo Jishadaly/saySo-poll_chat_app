@@ -14,6 +14,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
+import { SaysoLoader } from '@/components/SaysoLoader';
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '🔥', '🎉', '👀', '💯', '🙏'];
 
@@ -312,11 +313,7 @@ export default function Chat({ pollId, onReply }: ChatProps) {
 
 
     if (loading) {
-        return (
-            <div className="flex justify-center items-center py-16">
-                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-            </div>
-        );
+        return <SaysoLoader message="Loading messages…" fullScreen={false} />;
     }
 
     if (error) {
