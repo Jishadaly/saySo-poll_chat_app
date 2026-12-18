@@ -14,6 +14,7 @@ import { Loader2 } from "lucide-react"
 import axios from "axios"
 import { useState } from "react"
 import { toast } from "sonner"
+import { scheduleUnlockBody } from "@/lib/unlockBody"
 
 interface DeleteMessageAlertProps {
   open: boolean;
@@ -41,16 +42,27 @@ export function DeleteMessageAlert({
       });
       onDeleted?.(messageId);
       onOpenChange(false);
+      scheduleUnlockBody();
       toast.success("Message deleted");
     } catch {
       toast.error("Could not delete message");
     } finally {
       setIsDeleting(false);
+      scheduleUnlockBody();
+    }
+  };
+
+  const handleOpenChange = (next: boolean) => {
+    if (!isDeleting) {
+      onOpenChange(next);
+      if (!next) {
+        scheduleUnlockBody();
+      }
     }
   };
 
   return (
-    <AlertDialog open={open} onOpenChange={(next) => !isDeleting && onOpenChange(next)}>
+    <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete this message?</AlertDialogTitle>
