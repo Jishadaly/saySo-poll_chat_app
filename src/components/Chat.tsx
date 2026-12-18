@@ -5,19 +5,15 @@ import { useKindeBrowserClient } from '@kinde-oss/kinde-auth-nextjs';
 import { useChatContext } from '@/context/ChatContext';
 import pusherJs from 'pusher-js';
 import { Button } from './ui/button';
-import { Loader2, Reply, Smile, Trash2 } from 'lucide-react';
+import { Loader2, Reply, SmilePlus, Trash2 } from 'lucide-react';
 import { DeleteMessageAlert } from '@/components/DeleteMessageAlert';
 import { IMessage } from '@/types/message';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { SaysoLoader } from '@/components/SaysoLoader';
+import EmojiPicker, { Theme } from 'emoji-picker-react';
+import { useClickOutside } from '@/hooks/useClickOutside';
 
-const QUICK_REACTIONS = ['👍', '❤️', '😂', '🔥', '🎉', '👀', '💯', '🙏'];
+const HOVER_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
 const DELETED_LABEL = "This message was deleted";
 
@@ -124,6 +120,9 @@ function MessageActions({
     onReact,
     onDelete,
     reacting,
+    showReactionPicker,
+    onToggleReactionPicker,
+    onCloseReactionPicker,
 }: {
     message: IMessage;
     isOwn: boolean;
@@ -132,7 +131,14 @@ function MessageActions({
     onReact: (emoji: string) => void;
     onDelete: () => void;
     reacting: boolean;
+    showReactionPicker: boolean;
+    onToggleReactionPicker: () => void;
+    onCloseReactionPicker: () => void;
 }) {
+    const reactionPickerRef = useRef<HTMLDivElement>(null);
+    const reactionToggleRef = useRef<HTMLButtonElement>(null);
+    useClickOutside(reactionPickerRef, showReactionPicker, onCloseReactionPicker, [reactionToggleRef]);
+
     if (message.isDeleted) {
         return null;
     }
@@ -146,59 +152,69 @@ function MessageActions({
                 isOwn ? 'right-0' : 'left-0'
             )}
         >
-            <div className="flex items-center gap-0.5 rounded-full border border-border/80 bg-popover px-1 py-0.5 shadow-lg">
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 rounded-full"
-                    title="Reply"
-                    onClick={onReply}
+            {showReactionPicker && (
+                <div
+                    ref={reactionPickerRef}
+                    className={cn(
+                        'pointer-events-auto absolute bottom-full mb-2 z-50 shadow-xl rounded-lg overflow-hidden',
+                        isOwn ? 'right-0' : 'left-0'
+                    )}
                 >
-                    <Reply className="h-3.5 w-3.5" />
-                </Button>
-                {QUICK_REACTIONS.slice(0, 4).map((emoji) => (
+                    <EmojiPicker
+                        theme={Theme.DARK}
+                        width={300}
+                        height={360}
+                        onEmojiClick={(e) => {
+                            if (message._id) {
+                                onReact(e.emoji);
+                            }
+                            onCloseReactionPicker();
+                        }}
+                    />
+                </div>
+            )}
+            <div className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-border/80 bg-popover/95 backdrop-blur px-1 py-0.5 shadow-lg">
+                {HOVER_REACTIONS.map((emoji) => (
                     <Button
                         key={emoji}
                         type="button"
                         variant="ghost"
                         size="icon"
-                        className="h-7 w-7 rounded-full text-base leading-none"
+                        className="h-8 w-8 rounded-full text-base leading-none"
                         onClick={() => message._id && onReact(emoji)}
                     >
                         {emoji}
                     </Button>
                 ))}
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 rounded-full"
-                            title="More reactions"
-                        >
-                            <Smile className="h-3.5 w-3.5" />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align={isOwn ? 'end' : 'start'} className="grid grid-cols-4 gap-1 p-2 min-w-0 w-auto">
-                        {QUICK_REACTIONS.map((emoji) => (
-                            <DropdownMenuItem
-                                key={emoji}
-                                className="justify-center p-2 text-lg cursor-pointer"
-                                onClick={() => message._id && onReact(emoji)}
-                            >
-                                {emoji}
-                            </DropdownMenuItem>
-                        ))}
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                <span className="mx-0.5 h-5 w-px bg-border shrink-0" aria-hidden />
+                <Button
+                    ref={reactionToggleRef}
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 rounded-full"
+                    title="More emojis"
+                    onClick={onToggleReactionPicker}
+                >
+                    <SmilePlus className="h-4 w-4" />
+                </Button>
+                <span className="mx-0.5 h-5 w-px bg-border shrink-0" aria-hidden />
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 rounded-full"
+                    title="Reply"
+                    onClick={onReply}
+                >
+                    <Reply className="h-3.5 w-3.5" />
+                </Button>
                 {canDelete && (
                     <Button
                         type="button"
                         variant="ghost"
                         size="icon"
-                        className="h-7 w-7 rounded-full text-destructive hover:text-destructive"
+                        className="h-8 w-8 rounded-full text-destructive hover:text-destructive"
                         title="Delete message"
                         onClick={onDelete}
                     >
@@ -222,6 +238,7 @@ export default function Chat({ pollId, onReply, pollCreatorEmail }: ChatProps) {
     const [reactingId, setReactingId] = useState<string | null>(null);
     const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
     const [messageToDelete, setMessageToDelete] = useState<string | null>(null);
+    const [reactionPickerMessageId, setReactionPickerMessageId] = useState<string | null>(null);
     const messageRefs = useRef<Map<string, HTMLDivElement>>(new Map());
     const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const { getUser } = useKindeBrowserClient();
@@ -478,6 +495,13 @@ export default function Chat({ pollId, onReply, pollCreatorEmail }: ChatProps) {
                                 onReact={(emoji) => message._id && handleReaction(message._id, emoji)}
                                 onDelete={() => message._id && setMessageToDelete(message._id)}
                                 reacting={reactingId === message._id}
+                                showReactionPicker={reactionPickerMessageId === messageId}
+                                onToggleReactionPicker={() =>
+                                    setReactionPickerMessageId((cur) =>
+                                        cur === messageId ? null : messageId ?? null
+                                    )
+                                }
+                                onCloseReactionPicker={() => setReactionPickerMessageId(null)}
                             />
 
                             {!isOwn && (

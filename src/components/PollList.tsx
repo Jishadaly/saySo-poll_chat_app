@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { IPoll } from '@/types/poll';
 import { usePolls } from '@/context/PollContext';
+import { useChatContext } from '@/context/ChatContext';
 import TimeAgo from 'javascript-time-ago';
 import en from 'javascript-time-ago/locale/en';
 import { Input } from './ui/input';
@@ -27,6 +28,7 @@ import {
 import { Loader2, MoreVertical, Trash2 } from 'lucide-react';
 import axios from 'axios';
 import { toast } from 'sonner';
+import { scheduleUnlockBody } from '@/lib/unlockBody';
 
 TimeAgo.addLocale(en);
 const timeAgo = new TimeAgo('en-EN');
@@ -44,14 +46,12 @@ function PollRow({
     isCreator,
     onSelect,
     onDeleteChatRequest,
-    onDeletePollRequest,
 }: {
     poll: IPoll;
     selected: boolean;
     isCreator: boolean;
     onSelect: () => void;
     onDeleteChatRequest: () => void;
-    onDeletePollRequest: () => void;
 }) {
     return (
         <div
@@ -76,14 +76,14 @@ function PollRow({
                 </div>
             </button>
             {isCreator && (
-                <DropdownMenu>
+                <DropdownMenu modal={false}>
                     <DropdownMenuTrigger asChild>
                         <Button
                             type="button"
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8 shrink-0 mr-1"
-                            aria-label="Poll options"
+                            aria-label="Chat options"
                             onClick={(e) => e.stopPropagation()}
                         >
                             <MoreVertical className="h-4 w-4" />
@@ -91,6 +91,7 @@ function PollRow({
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <DropdownMenuItem
+                            className="text-destructive focus:text-destructive"
                             onClick={(e) => {
                                 e.stopPropagation();
                                 onDeleteChatRequest();
@@ -98,16 +99,6 @@ function PollRow({
                         >
                             <Trash2 className="mr-2 h-4 w-4" />
                             Delete chat
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                            className="text-destructive focus:text-destructive"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                onDeletePollRequest();
-                            }}
-                        >
-                            <Trash2 className="mr-2 h-4 w-4" />
-                            Delete poll
                         </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
@@ -120,14 +111,11 @@ export default function PollList({
     initalPolls,
     selectedPollId,
     setSelectedPollId,
-    onPollDeleted,
 }: PollListProps) {
     const { polls, addPoll } = usePolls();
+    const { setMessages } = useChatContext();
     const [searchQuery, setSearchQuery] = useState('');
-    const [deleteAction, setDeleteAction] = useState<{
-        type: 'chat' | 'poll';
-        poll: IPoll;
-    } | null>(null);
+    const [pollToClear, setPollToClear] = useState<IPoll | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const { getUser } = useKindeBrowserClient();
     const userEmail = getUser()?.email;
@@ -146,31 +134,37 @@ export default function PollList({
     const isPollCreator = (poll: IPoll) =>
         poll.createdBy?.email != null && poll.createdBy.email === userEmail;
 
-    const confirmDelete = async () => {
-        if (!deleteAction || !userEmail || isDeleting) return;
+    const closeDialog = (open: boolean) => {
+        if (!open && !isDeleting) {
+            setPollToClear(null);
+            scheduleUnlockBody();
+        }
+    };
+
+    useEffect(() => {
+        if (!pollToClear) {
+            scheduleUnlockBody();
+        }
+    }, [pollToClear]);
+
+    const confirmDeleteChat = async () => {
+        if (!pollToClear || !userEmail || isDeleting) return;
         setIsDeleting(true);
         try {
-            await axios.delete(`/api/polls/${deleteAction.poll._id}`, {
-                params: {
-                    email: userEmail,
-                    ...(deleteAction.type === 'chat' ? { scope: 'messages' } : {}),
-                },
+            await axios.delete(`/api/polls/${pollToClear._id}`, {
+                params: { scope: 'messages', email: userEmail },
             });
-            if (deleteAction.type === 'chat') {
-                toast.success('Chat deleted');
-            } else {
-                toast.success('Poll deleted');
-                onPollDeleted?.(deleteAction.poll._id);
+            if (selectedPollId === pollToClear._id) {
+                setMessages([]);
             }
-            setDeleteAction(null);
+            toast.success('Chat deleted');
+            setPollToClear(null);
+            scheduleUnlockBody();
         } catch {
-            toast.error(
-                deleteAction.type === 'chat'
-                    ? 'Failed to delete chat. Only the creator can delete it.'
-                    : 'Failed to delete poll. Only the creator can delete it.'
-            );
+            toast.error('Failed to delete chat. Only the creator can delete it.');
         } finally {
             setIsDeleting(false);
+            scheduleUnlockBody();
         }
     };
 
@@ -197,8 +191,7 @@ export default function PollList({
                         selected={selectedPollId === poll._id}
                         isCreator={isPollCreator(poll)}
                         onSelect={() => setSelectedPollId(poll._id)}
-                        onDeleteChatRequest={() => setDeleteAction({ type: 'chat', poll })}
-                        onDeletePollRequest={() => setDeleteAction({ type: 'poll', poll })}
+                        onDeleteChatRequest={() => setPollToClear(poll)}
                     />
                 ))}
                 {list.length === 0 && (
@@ -209,31 +202,24 @@ export default function PollList({
             </div>
         </div>
 
-        <AlertDialog
-            open={deleteAction !== null}
-            onOpenChange={(open) => !open && !isDeleting && setDeleteAction(null)}
-        >
+        <AlertDialog open={pollToClear !== null} onOpenChange={closeDialog}>
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>
-                        {deleteAction?.type === 'chat' ? 'Delete entire chat?' : 'Delete this poll?'}
-                    </AlertDialogTitle>
+                    <AlertDialogTitle>Delete entire chat?</AlertDialogTitle>
                     <AlertDialogDescription>
-                        {deleteAction?.type === 'chat'
-                            ? 'All messages in this discussion will be permanently removed. The poll and voting options will stay. Only the poll creator can do this.'
-                            : 'This will permanently delete the poll, its options, and all messages. Only the poll creator can do this.'}
+                        All messages in this discussion will be permanently removed. The poll and voting options will stay. Only the poll creator can do this.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-                    <Button variant="destructive" disabled={isDeleting} onClick={confirmDelete}>
+                    <Button variant="destructive" disabled={isDeleting} onClick={confirmDeleteChat}>
                         {isDeleting ? (
                             <>
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                 Deleting…
                             </>
                         ) : (
-                            deleteAction?.type === 'chat' ? 'Delete chat' : 'Delete poll'
+                            'Delete chat'
                         )}
                     </Button>
                 </AlertDialogFooter>

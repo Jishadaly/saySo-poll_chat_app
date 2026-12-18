@@ -28,8 +28,7 @@ import axios from "axios"
 import { useKindeBrowserClient } from "@kinde-oss/kinde-auth-nextjs"
 import pusherJs from "pusher-js"
 import { toast } from "sonner"
-
-type DeleteAction = "poll" | "chat" | null;
+import { scheduleUnlockBody } from "@/lib/unlockBody"
 
 interface PollDrowerProps {
     poll: IPoll;
@@ -38,12 +37,12 @@ interface PollDrowerProps {
     onBack?: () => void;
 }
 
-export function PollDrower({ poll, onPollDeleted, onChatCleared, onBack }: PollDrowerProps) {
+export function PollDrower({ poll, onChatCleared, onBack }: PollDrowerProps) {
 
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
     const [options, setOptions] = useState<[] | null>(null);
-    const [deleteAction, setDeleteAction] = useState<DeleteAction>(null);
+    const [deleteChatOpen, setDeleteChatOpen] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
     const { getUser } = useKindeBrowserClient();
     const user = getUser();
@@ -52,6 +51,19 @@ export function PollDrower({ poll, onPollDeleted, onChatCleared, onBack }: PollD
 
     const isCreator =
         poll.createdBy?.email != null && poll.createdBy.email === userEmail;
+
+    const closeDeleteDialog = (open: boolean) => {
+        if (!open && !isDeleting) {
+            setDeleteChatOpen(false);
+            scheduleUnlockBody();
+        }
+    };
+
+    useEffect(() => {
+        if (!deleteChatOpen) {
+            scheduleUnlockBody();
+        }
+    }, [deleteChatOpen]);
 
     useEffect(() => {
 
@@ -109,40 +121,30 @@ export function PollDrower({ poll, onPollDeleted, onChatCleared, onBack }: PollD
         }
     }
 
-    const confirmDelete = async () => {
-        if (!deleteAction || isDeleting || !userEmail) {
+    const confirmDeleteChat = async () => {
+        if (isDeleting || !userEmail) {
             return;
         }
         setIsDeleting(true);
         try {
             await axios.delete(`/api/polls/${pollId}`, {
-                params: {
-                    ...(deleteAction === "chat" ? { scope: "messages" } : {}),
-                    email: userEmail,
-                },
+                params: { scope: "messages", email: userEmail },
             });
-            setDeleteAction(null);
-            if (deleteAction === "chat") {
-                toast.success("Chat deleted");
-                onChatCleared?.();
-            } else {
-                toast.success("Poll deleted");
-                onPollDeleted?.();
-            }
+            onChatCleared?.();
+            toast.success("Chat deleted");
+            setDeleteChatOpen(false);
+            scheduleUnlockBody();
         } catch {
-            toast.error(
-                deleteAction === "chat"
-                    ? "Failed to delete chat. Only the poll creator can do this."
-                    : "Failed to delete poll"
-            );
+            toast.error("Failed to delete chat. Only the poll creator can do this.");
         } finally {
             setIsDeleting(false);
+            scheduleUnlockBody();
         }
     };
 
     return (
         <>
-        <Drawer >
+        <Drawer modal={false} shouldScaleBackground={false}>
             <div className="shrink-0 border-b border-border/80 bg-background/80">
                 <div className="flex items-center justify-between px-4 md:px-6 py-3 gap-2 max-w-2xl mx-auto w-full">
                     {onBack && (
@@ -164,23 +166,22 @@ export function PollDrower({ poll, onPollDeleted, onChatCleared, onBack }: PollD
                     </DrawerTrigger>
                     <div className="flex items-center gap-2 shrink-0">
                         {isCreator && (
-                            <DropdownMenu>
+                            <DropdownMenu modal={false}>
                                 <DropdownMenuTrigger asChild>
-                                    <Button variant="outline" size="icon" aria-label="Poll options">
+                                    <Button variant="outline" size="icon" aria-label="Chat options">
                                         <MoreVertical className="h-4 w-4" />
                                     </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                    <DropdownMenuItem onClick={() => setDeleteAction("chat")}>
-                                        <Trash2 className="mr-2 h-4 w-4" />
-                                        Delete chat
-                                    </DropdownMenuItem>
                                     <DropdownMenuItem
                                         className="text-destructive focus:text-destructive"
-                                        onClick={() => setDeleteAction("poll")}
+                                        onSelect={(e) => {
+                                            e.preventDefault();
+                                            setDeleteChatOpen(true);
+                                        }}
                                     >
                                         <Trash2 className="mr-2 h-4 w-4" />
-                                        Delete poll
+                                        Delete chat
                                     </DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
@@ -206,8 +207,6 @@ export function PollDrower({ poll, onPollDeleted, onChatCleared, onBack }: PollD
 
 
                         {options && options.map((option: IOption) => {
-
-                            const hasVoted = option.votedUsers.some((userData:any)=> userData.email ===  user?.email ) 
 
                             return (
 
@@ -246,31 +245,24 @@ export function PollDrower({ poll, onPollDeleted, onChatCleared, onBack }: PollD
             </DrawerContent>
         </Drawer>
 
-        <AlertDialog
-            open={deleteAction !== null}
-            onOpenChange={(open) => !open && !isDeleting && setDeleteAction(null)}
-        >
+        <AlertDialog open={deleteChatOpen} onOpenChange={closeDeleteDialog}>
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>
-                        {deleteAction === "chat" ? "Delete entire chat?" : "Delete this poll?"}
-                    </AlertDialogTitle>
+                    <AlertDialogTitle>Delete entire chat?</AlertDialogTitle>
                     <AlertDialogDescription>
-                        {deleteAction === "chat"
-                            ? "All messages in this discussion will be permanently removed. The poll and voting options will stay. Only you as the poll creator can do this."
-                            : "This will permanently delete the poll, all options, and all messages. Only you as the poll creator can do this."}
+                        All messages in this discussion will be permanently removed. The poll and voting options will stay. Only you as the poll creator can do this.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-                    <Button variant="destructive" onClick={confirmDelete} disabled={isDeleting}>
+                    <Button variant="destructive" onClick={confirmDeleteChat} disabled={isDeleting}>
                         {isDeleting ? (
                             <>
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                {deleteAction === "chat" ? "Deleting…" : "Deleting…"}
+                                Deleting…
                             </>
                         ) : (
-                            deleteAction === "chat" ? "Delete chat" : "Delete poll"
+                            "Delete chat"
                         )}
                     </Button>
                 </AlertDialogFooter>

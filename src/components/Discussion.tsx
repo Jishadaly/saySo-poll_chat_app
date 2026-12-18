@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState, useCallback } from 'react'
+import { useClickOutside } from '@/hooks/useClickOutside'
 import { PollDrower } from './PollDrower'
 import { Input } from './ui/input'
 import { Button } from './ui/button'
@@ -36,6 +37,11 @@ export default function Discussion({ pollId, onPollDeleted, onBack }: Discussion
   const [showEmojiPicker , setShowEmojiPicker] = useState<boolean>(false);
   const { setMessages } = useChatContext();
   const chatScrollRef = useRef<HTMLDivElement>(null);
+  const emojiPickerRef = useRef<HTMLDivElement>(null);
+  const emojiButtonRef = useRef<HTMLButtonElement>(null);
+
+  const closeEmojiPicker = useCallback(() => setShowEmojiPicker(false), []);
+  useClickOutside(emojiPickerRef, showEmojiPicker, closeEmojiPicker, [emojiButtonRef]);
 
   useEffect(() => {
     const fetchPoll = async () => {
@@ -182,7 +188,10 @@ export default function Discussion({ pollId, onPollDeleted, onBack }: Discussion
           <form onSubmit={handleSubmit} className="relative flex items-center gap-2 max-w-2xl mx-auto">
 
             {showEmojiPicker && (
-              <div className="absolute bottom-full left-0 mb-2 z-30 shadow-xl rounded-lg overflow-hidden">
+              <div
+                ref={emojiPickerRef}
+                className="absolute bottom-full left-0 mb-2 z-30 shadow-xl rounded-lg overflow-hidden"
+              >
                 <EmojiPicker
                   theme={Theme.DARK}
                   onEmojiClick={handleEmojiClick}
@@ -193,6 +202,7 @@ export default function Discussion({ pollId, onPollDeleted, onBack }: Discussion
             )}
 
             <button
+              ref={emojiButtonRef}
               type="button"
               className="p-2 rounded-full hover:bg-muted transition shrink-0"
               disabled={isSending}
