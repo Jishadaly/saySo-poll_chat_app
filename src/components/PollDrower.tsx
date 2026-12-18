@@ -20,7 +20,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { CheckIcon, Loader2, MoreVertical, Trash2 } from "lucide-react"
+import { CheckIcon, ChevronLeft, Loader2, MoreVertical, Trash2 } from "lucide-react"
 import { IPoll } from "@/types/poll"
 import { IOption } from "@/types/options"
 import { useEffect, useState } from "react"
@@ -35,9 +35,10 @@ interface PollDrowerProps {
     poll: IPoll;
     onPollDeleted?: () => void;
     onChatCleared?: () => void;
+    onBack?: () => void;
 }
 
-export function PollDrower({ poll, onPollDeleted, onChatCleared }: PollDrowerProps) {
+export function PollDrower({ poll, onPollDeleted, onChatCleared, onBack }: PollDrowerProps) {
 
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
@@ -139,7 +140,19 @@ export function PollDrower({ poll, onPollDeleted, onChatCleared }: PollDrowerPro
         <>
         <Drawer >
             <div className="shrink-0 border-b border-border/80 bg-background/80">
-                <div className="flex items-center justify-between px-4 md:px-6 py-3 gap-3 max-w-2xl mx-auto w-full">
+                <div className="flex items-center justify-between px-4 md:px-6 py-3 gap-2 max-w-2xl mx-auto w-full">
+                    {onBack && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="shrink-0 md:hidden"
+                            onClick={onBack}
+                            aria-label="Back to polls"
+                        >
+                            <ChevronLeft className="h-5 w-5" />
+                        </Button>
+                    )}
                     <DrawerTrigger asChild>
                         <button type="button" className="flex-1 text-left min-w-0">
                             <h2 className="text-lg md:text-xl font-semibold truncate leading-tight">{poll.question}</h2>
