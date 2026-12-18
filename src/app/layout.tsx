@@ -11,6 +11,10 @@ import { ChatProvider } from "@/context/ChatContext";
 export const metadata: Metadata = {
   title: "Sayso",
   description: "Enhancive poll-chat application",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/apple-icon.svg", type: "image/svg+xml" }],
+  },
 };
 
 // Manrope font configuration
