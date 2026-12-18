@@ -110,13 +110,17 @@ export function PollDrower({ poll, onPollDeleted, onChatCleared, onBack }: PollD
     }
 
     const confirmDelete = async () => {
-        if (!deleteAction || isDeleting) {
+        if (!deleteAction || isDeleting || !userEmail) {
             return;
         }
         setIsDeleting(true);
         try {
-            const scope = deleteAction === "chat" ? "?scope=messages" : "";
-            await axios.delete(`/api/polls/${pollId}${scope}`);
+            await axios.delete(`/api/polls/${pollId}`, {
+                params: {
+                    ...(deleteAction === "chat" ? { scope: "messages" } : {}),
+                    email: userEmail,
+                },
+            });
             setDeleteAction(null);
             if (deleteAction === "chat") {
                 toast.success("Chat deleted");
@@ -251,24 +255,10 @@ export function PollDrower({ poll, onPollDeleted, onChatCleared, onBack }: PollD
                     <AlertDialogTitle>
                         {deleteAction === "chat" ? "Delete entire chat?" : "Delete this poll?"}
                     </AlertDialogTitle>
-                    <AlertDialogDescription asChild>
-                        <div className="space-y-2 text-sm text-muted-foreground">
-                            {deleteAction === "chat" ? (
-                                <>
-                                    <p>
-                                        All messages will be permanently removed. The poll and votes remain. Only the poll creator can delete the chat.
-                                    </p>
-                                    <p className="text-xs">
-                                        To hide one message instead, delete it from the chat — others will see{" "}
-                                        <span className="italic text-foreground/80">&quot;This message was deleted&quot;</span>.
-                                    </p>
-                                </>
-                            ) : (
-                                <p>
-                                    This will delete the poll, its options, and all messages. Only the poll creator can do this. This cannot be undone.
-                                </p>
-                            )}
-                        </div>
+                    <AlertDialogDescription>
+                        {deleteAction === "chat"
+                            ? "All messages in this discussion will be permanently removed. The poll and voting options will stay. Only you as the poll creator can do this."
+                            : "This will permanently delete the poll, all options, and all messages. Only you as the poll creator can do this."}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

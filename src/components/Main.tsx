@@ -24,6 +24,12 @@ export default function Main({ polls }: { polls: IPoll[] }) {
                     initalPolls={polls || []}
                     selectedPollId={selectedPollId}
                     setSelectedPollId={setSelectedPollId}
+                    onPollDeleted={(id) => {
+                        removePoll(id);
+                        if (selectedPollId === id) {
+                            setSelectedPollId(null);
+                        }
+                    }}
                 />
             </div>
 

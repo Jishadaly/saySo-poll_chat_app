@@ -18,6 +18,7 @@ import { toast } from "sonner"
 interface DeleteMessageAlertProps {
   open: boolean;
   messageId: string | null;
+  userEmail?: string | null;
   onOpenChange: (open: boolean) => void;
   onDeleted?: (messageId: string) => void;
 }
@@ -25,16 +26,19 @@ interface DeleteMessageAlertProps {
 export function DeleteMessageAlert({
   open,
   messageId,
+  userEmail,
   onOpenChange,
   onDeleted,
 }: DeleteMessageAlertProps) {
   const [isDeleting, setIsDeleting] = useState(false);
 
   const handleDelete = async () => {
-    if (!messageId || isDeleting) return;
+    if (!messageId || !userEmail || isDeleting) return;
     setIsDeleting(true);
     try {
-      await axios.delete(`/api/message/item/${messageId}`);
+      await axios.delete(`/api/message/item/${messageId}`, {
+        params: { email: userEmail },
+      });
       onDeleted?.(messageId);
       onOpenChange(false);
       toast.success("Message deleted");
@@ -53,19 +57,16 @@ export function DeleteMessageAlert({
           <AlertDialogDescription asChild>
             <div className="space-y-2 text-sm text-muted-foreground">
               <p>
-                This message will be removed for everyone in this chat. You can delete your
-                own messages; the poll creator can delete any message.
-              </p>
-              <p className="text-xs">
-                After deletion, this spot in the chat will show:{" "}
-                <span className="italic text-foreground/80">&quot;This message was deleted&quot;</span>
+                Everyone in this chat will see{" "}
+                <span className="italic text-foreground/80">&quot;This message was deleted&quot;</span>{" "}
+                in place of this message. You can delete messages you sent; the poll creator can delete any message.
               </p>
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-          <Button variant="destructive" disabled={isDeleting} onClick={handleDelete}>
+          <Button variant="destructive" disabled={isDeleting || !userEmail} onClick={handleDelete}>
             {isDeleting ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

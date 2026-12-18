@@ -14,7 +14,6 @@ import EmojiPicker, { Theme } from 'emoji-picker-react';
 import { EmojiIcon } from './ui/EmojyIcon'
 import { IMessage } from '@/types/message'
 import { useChatContext } from '@/context/ChatContext'
-import { DeleteChatAlert } from './DeleteChatAlert'
 import { SaysoLoader } from './SaysoLoader'
 
 
@@ -116,9 +115,6 @@ export default function Discussion({ pollId, onPollDeleted, onBack }: Discussion
     setReplyTo(null);
   };
 
-  const isCreator =
-    poll?.createdBy?.email != null && poll.createdBy.email === email;
-
   if (loading) {
     return (
       <div className="flex-1 flex flex-col min-h-0 min-w-0">
@@ -150,14 +146,9 @@ export default function Discussion({ pollId, onPollDeleted, onBack }: Discussion
           className="flex-1 overflow-y-auto overflow-x-hidden px-4 md:px-6 py-4"
         >
           <div className="max-w-2xl mx-auto w-full">
-            <div className="flex items-center justify-between gap-2 mb-4">
-              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Chat
-              </p>
-              {isCreator && (
-                <DeleteChatAlert pollId={pollId} onCleared={handleChatCleared} />
-              )}
-            </div>
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-4">
+              Chat
+            </p>
             <Chat
               pollId={pollId}
               onReply={setReplyTo}

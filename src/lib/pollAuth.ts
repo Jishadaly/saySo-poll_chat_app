@@ -17,8 +17,21 @@ export async function getAuthenticatedDbUser() {
   return User.findOne({ email: kindeUser.email });
 }
 
-export async function assertPollCreator(pollId: string) {
-  const user = await getAuthenticatedDbUser();
+/** Session first, then client email (same pattern as other APIs in this app). */
+export async function resolveDbUser(emailFromClient?: string | null) {
+  const sessionUser = await getAuthenticatedDbUser();
+  if (sessionUser) {
+    return sessionUser;
+  }
+  if (!emailFromClient) {
+    return null;
+  }
+  await connectToMongoDB();
+  return User.findOne({ email: emailFromClient });
+}
+
+export async function assertPollCreator(pollId: string, emailFromClient?: string | null) {
+  const user = await resolveDbUser(emailFromClient);
   if (!user) {
     return { error: "Unauthorized", status: 401 as const };
   }

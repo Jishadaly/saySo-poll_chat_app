@@ -329,6 +329,13 @@ export default function Chat({ pollId, onReply, pollCreatorEmail }: ChatProps) {
             );
         });
 
+        channel.bind('chat-cleared', (data: { pollId: string }) => {
+            if (data.pollId !== pollId) {
+                return;
+            }
+            setMessages([]);
+        });
+
         channel.bind('message-deleted', (data: { pollId: string; messageId: string; isDeleted: boolean }) => {
             if (data.pollId !== pollId) {
                 return;
@@ -418,6 +425,7 @@ export default function Chat({ pollId, onReply, pollCreatorEmail }: ChatProps) {
         <DeleteMessageAlert
             open={messageToDelete !== null}
             messageId={messageToDelete}
+            userEmail={user?.email}
             onOpenChange={(open) => !open && setMessageToDelete(null)}
             onDeleted={applyDeletedLocally}
         />
