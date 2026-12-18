@@ -5,6 +5,7 @@ import { getKindeServerSession } from "@kinde-oss/kinde-auth-nextjs/server";
 import { redirect } from "next/navigation";
 import Poll from "@/models/Poll";
 import { connectToMongoDB } from "@/lib/mongodb";
+import { ensureUserRegistered } from "@/lib/ensureUser";
 import { IPoll } from "@/types/poll";
 
 
@@ -23,6 +24,12 @@ export default async function Page(){
 
   if (!authenticated || !user) {
     redirect("/");
+  }
+
+  try {
+    await ensureUserRegistered(user);
+  } catch {
+    // User can still use the dashboard if profile sync fails
   }
 
   let polls: IPoll[] = [];
