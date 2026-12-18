@@ -44,8 +44,15 @@ export function DeleteMessageAlert({
       onOpenChange(false);
       scheduleUnlockBody();
       toast.success("Message deleted");
-    } catch {
-      toast.error("Could not delete message");
+    } catch (err: unknown) {
+      const status = axios.isAxiosError(err) ? err.response?.status : undefined;
+      if (status === 403) {
+        toast.error("You can't delete this message");
+      } else if (status === 401) {
+        toast.error("Please sign in again");
+      } else {
+        toast.error("Could not delete message");
+      }
     } finally {
       setIsDeleting(false);
       scheduleUnlockBody();
