@@ -1,6 +1,5 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { PollDrower } from './PollDrower'
-import { ScrollArea } from '@radix-ui/react-scroll-area'
 import { Input } from './ui/input'
 import { Button } from './ui/button'
 import { IPoll } from '@/types/poll'
@@ -11,7 +10,7 @@ import { useKindeBrowserClient } from '@kinde-oss/kinde-auth-nextjs'
 import debounce from 'lodash.debounce'
 import { Loader2, X } from "lucide-react"
 import { SendIcon } from './ui/sendIcon'
-import EmojiPicker from 'emoji-picker-react';
+import EmojiPicker, { Theme } from 'emoji-picker-react';
 import { EmojiIcon } from './ui/EmojyIcon'
 import { IMessage } from '@/types/message'
 import { useChatContext } from '@/context/ChatContext'
@@ -34,6 +33,7 @@ export default function Discussion({ pollId, onPollDeleted }: DiscussionProps) {
   const email = user?.email;
   const [showEmojiPicker , setShowEmojiPicker] = useState<boolean>(false);
   const { setMessages } = useChatContext();
+  const chatScrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const fetchPoll = async () => {
@@ -57,6 +57,11 @@ export default function Discussion({ pollId, onPollDeleted }: DiscussionProps) {
     if (pollId) {
       fetchPoll();
     }
+  }, [pollId]);
+
+  useEffect(() => {
+    setReplyTo(null);
+    setShowEmojiPicker(false);
   }, [pollId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -109,11 +114,11 @@ export default function Discussion({ pollId, onPollDeleted }: DiscussionProps) {
   };
 
   if (loading) {
-    return <div className="flex-1 flex justify-center items-center"> <Loader2 className="md:h-12 md:w-12 animate-spin" />  </div>;
+    return <div className="flex-1 flex justify-center items-center min-h-0"> <Loader2 className="md:h-12 md:w-12 animate-spin" />  </div>;
   }
 
   if (error) {
-    return <div className="flex-1 flex justify-center items-center">
+    return <div className="flex-1 flex justify-center items-center min-h-0">
       <h2>Error : {error}</h2>
     </div>;
   }
@@ -121,31 +126,30 @@ export default function Discussion({ pollId, onPollDeleted }: DiscussionProps) {
 
   return (
 
-    <div className="flex-1 flex flex-col">
+    <div className="flex-1 flex flex-col min-h-0 min-w-0">
       <PollDrower
         poll={poll as IPoll}
         onPollDeleted={onPollDeleted}
         onChatCleared={handleChatCleared}
       />
 
-      <div className="flex-1 flex flex-col h-full">
-        <div className="bg-background border-b-0 p-4 md:p-6 flex-1 overflow-auto">
-          <div className="text-sm font-medium mb-2">Chat</div>
-          <ScrollArea className="flex-1 overflow-auto">
+      <div className="flex-1 flex flex-col min-h-0">
+        <div
+          ref={chatScrollRef}
+          className="flex-1 overflow-y-auto overflow-x-hidden px-4 md:px-6 py-4"
+        >
+          <div className="max-w-2xl mx-auto w-full">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground mb-4">
+              Chat
+            </p>
             <Chat pollId={pollId} onReply={setReplyTo} />
-          </ScrollArea>
+          </div>
         </div>
 
-        {showEmojiPicker && (
-                <div className="fixed md:mt-72 mb-2 ml-5 md:10 z-20">
-                    <EmojiPicker open={showEmojiPicker} onEmojiClick={handleEmojiClick} />
-                </div>
-            )}
-
-        <div className="bg-background p-4 md:p-6 border-t rounded-t-3xl sticky bottom-0 left-0 right-0">
+        <div className="shrink-0 border-t border-border/80 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 px-4 md:px-6 py-3 md:py-4">
 
           {replyTo && (
-            <div className="flex items-start gap-2 max-w-3xl mx-auto mb-3 rounded-lg border border-primary/30 bg-muted/50 px-3 py-2">
+            <div className="flex items-start gap-2 max-w-2xl mx-auto mb-3 rounded-xl border border-primary/25 bg-muted/30 px-3 py-2">
               <div className="flex-1 min-w-0 border-l-2 border-primary pl-3">
                 <p className="text-xs font-medium text-primary">
                   Replying to {replyTo.user?.username ?? 'user'}
@@ -164,10 +168,27 @@ export default function Discussion({ pollId, onPollDeleted }: DiscussionProps) {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="flex items-center gap-2 max-w-3xl mx-auto">
+          <form onSubmit={handleSubmit} className="relative flex items-center gap-2 max-w-2xl mx-auto">
 
-            <button type="button" className="p-2 rounded-full hover:bg-muted transition" disabled={isSending}>
-              <EmojiIcon onClick={toggleEmojiPicker} className="w-6 h-6 text-muted-foreground" />
+            {showEmojiPicker && (
+              <div className="absolute bottom-full left-0 mb-2 z-30 shadow-xl rounded-lg overflow-hidden">
+                <EmojiPicker
+                  theme={Theme.DARK}
+                  onEmojiClick={handleEmojiClick}
+                  width={320}
+                  height={380}
+                />
+              </div>
+            )}
+
+            <button
+              type="button"
+              className="p-2 rounded-full hover:bg-muted transition shrink-0"
+              disabled={isSending}
+              onClick={toggleEmojiPicker}
+              aria-label="Add emoji"
+            >
+              <EmojiIcon className="w-6 h-6 text-muted-foreground" />
             </button>
 
             <Input
@@ -175,10 +196,15 @@ export default function Discussion({ pollId, onPollDeleted }: DiscussionProps) {
               onChange={(e) => { setMessage(e.target.value); handleTyping() }}
               type="text"
               placeholder={replyTo ? 'Write a reply...' : 'Type your message...'}
-              className="flex-1"
+              className="flex-1 rounded-full bg-muted/30 border-border/60 h-11"
               disabled={isSending}
             />
-            <Button type="submit" disabled={isSending || !message.trim()}>
+            <Button
+              type="submit"
+              size="icon"
+              className="h-11 w-11 shrink-0 rounded-full"
+              disabled={isSending || !message.trim()}
+            >
               {isSending ? (
                 <Loader2 className="w-5 h-5 animate-spin" />
               ) : (

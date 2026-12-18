@@ -5,11 +5,17 @@ import { useKindeBrowserClient } from '@kinde-oss/kinde-auth-nextjs';
 import { useChatContext } from '@/context/ChatContext';
 import pusherJs from 'pusher-js';
 import { Button } from './ui/button';
-import { ArrowUp, Loader2, Reply } from 'lucide-react';
+import { Loader2, Reply, Smile } from 'lucide-react';
 import { IMessage } from '@/types/message';
-import EmojiPicker from 'emoji-picker-react';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/utils';
 
-const QUICK_REACTIONS = ['👍', '❤️', '😂', '🔥', '🎉'];
+const QUICK_REACTIONS = ['👍', '❤️', '😂', '🔥', '🎉', '👀', '💯', '🙏'];
 
 interface ChatProps {
     pollId: string;
@@ -21,31 +27,36 @@ function ReplyPreview({ parent }: { parent: IMessage['parentMessage'] }) {
         return null;
     }
     return (
-        <div className="mb-2 rounded-md bg-muted/80 px-2 py-1.5 text-xs border-l-2 border-primary">
+        <div className="mb-2 rounded-md bg-background/50 px-2 py-1.5 text-xs border-l-2 border-primary/80">
             <span className="font-medium text-primary">{parent.user?.username ?? 'User'}</span>
             <span className="block text-muted-foreground truncate">{parent.text}</span>
         </div>
     );
 }
 
-function ReactionBar({
+function MessageReactions({
     message,
     userEmail,
     onReact,
-    reacting,
+    isOwn,
 }: {
     message: IMessage;
     userEmail?: string | null;
     onReact: (emoji: string) => void;
-    reacting: boolean;
+    isOwn: boolean;
 }) {
     const reactions = message.reactions ?? [];
-    if (reactions.length === 0 && !reacting) {
+    if (reactions.length === 0) {
         return null;
     }
 
     return (
-        <div className="flex flex-wrap gap-1 mt-2">
+        <div
+            className={cn(
+                'flex flex-wrap gap-1 mt-1',
+                isOwn ? 'justify-end' : 'justify-start'
+            )}
+        >
             {reactions.map((reaction) => {
                 const count = reaction.users?.length ?? 0;
                 const hasMine = reaction.users?.some((u) => u.email === userEmail);
@@ -54,18 +65,93 @@ function ReactionBar({
                         key={reaction.emoji}
                         type="button"
                         onClick={() => onReact(reaction.emoji)}
-                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors ${
+                        className={cn(
+                            'inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 text-xs transition-colors',
                             hasMine
-                                ? 'border-primary bg-primary/10 text-primary'
-                                : 'border-border bg-background hover:bg-muted'
-                        }`}
+                                ? 'border-primary/50 bg-primary/15'
+                                : 'border-border/60 bg-muted/40 hover:bg-muted'
+                        )}
                     >
                         <span>{reaction.emoji}</span>
-                        <span>{count}</span>
+                        <span className="text-muted-foreground">{count}</span>
                     </button>
                 );
             })}
-            {reacting && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />}
+        </div>
+    );
+}
+
+function MessageActions({
+    message,
+    isOwn,
+    onReply,
+    onReact,
+    reacting,
+}: {
+    message: IMessage;
+    isOwn: boolean;
+    onReply: () => void;
+    onReact: (emoji: string) => void;
+    reacting: boolean;
+}) {
+    return (
+        <div
+            className={cn(
+                'pointer-events-none absolute bottom-full z-20 mb-1 opacity-0 transition-opacity',
+                'group-hover/message:pointer-events-auto group-hover/message:opacity-100',
+                'group-focus-within/message:pointer-events-auto group-focus-within/message:opacity-100',
+                isOwn ? 'right-0' : 'left-0'
+            )}
+        >
+            <div className="flex items-center gap-0.5 rounded-full border border-border/80 bg-popover px-1 py-0.5 shadow-lg">
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 rounded-full"
+                    title="Reply"
+                    onClick={onReply}
+                >
+                    <Reply className="h-3.5 w-3.5" />
+                </Button>
+                {QUICK_REACTIONS.slice(0, 4).map((emoji) => (
+                    <Button
+                        key={emoji}
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 rounded-full text-base leading-none"
+                        onClick={() => message._id && onReact(emoji)}
+                    >
+                        {emoji}
+                    </Button>
+                ))}
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 rounded-full"
+                            title="More reactions"
+                        >
+                            <Smile className="h-3.5 w-3.5" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align={isOwn ? 'end' : 'start'} className="grid grid-cols-4 gap-1 p-2 min-w-0 w-auto">
+                        {QUICK_REACTIONS.map((emoji) => (
+                            <DropdownMenuItem
+                                key={emoji}
+                                className="justify-center p-2 text-lg cursor-pointer"
+                                onClick={() => message._id && onReact(emoji)}
+                            >
+                                {emoji}
+                            </DropdownMenuItem>
+                        ))}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+                {reacting && <Loader2 className="h-3.5 w-3.5 animate-spin mx-1" />}
+            </div>
         </div>
     );
 }
@@ -78,27 +164,19 @@ export default function Chat({ pollId, onReply }: ChatProps) {
     const messageEndref = useRef<HTMLDivElement | null>(null);
     const [typing, setTyping] = useState<boolean | null>(null);
     const [typingUser, setTypingUser] = useState<string | null>(null);
-    const [showGoToTop, setShowGoToTop] = useState<boolean>(false);
     const [reactingId, setReactingId] = useState<string | null>(null);
-    const [emojiPickerMessageId, setEmojiPickerMessageId] = useState<string | null>(null);
     const { getUser } = useKindeBrowserClient();
     const user = getUser();
 
     const scrollToBottom = () => {
-        if (messageEndref.current) {
-            messageEndref.current.scrollIntoView({ behavior: 'auto' });
-        }
-    }
-    const scrollToTop = () => {
-        window.scrollTo({ top: 0, behavior: 'auto' });
-    }
+        messageEndref.current?.scrollIntoView({ behavior: 'smooth' });
+    };
 
     const handleReaction = async (messageId: string, emoji: string) => {
         if (!user?.email || reactingId) {
             return;
         }
         setReactingId(messageId);
-        setEmojiPickerMessageId(null);
         try {
             await axios.post('/api/message/reaction', {
                 messageId,
@@ -107,7 +185,7 @@ export default function Chat({ pollId, onReply }: ChatProps) {
                 pollId,
             });
         } catch {
-            // optimistic updates come from pusher; ignore on failure
+            // pusher updates state
         } finally {
             setReactingId(null);
         }
@@ -118,7 +196,6 @@ export default function Chat({ pollId, onReply }: ChatProps) {
             try {
                 setLoading(true);
                 const response = await axios.get(`/api/message/${pollId}`);
-                scrollToBottom();
                 if (!response) {
                     throw new Error('Failed to fetch poll data');
                 }
@@ -131,7 +208,6 @@ export default function Chat({ pollId, onReply }: ChatProps) {
         };
 
         fetchMessages();
-
 
         const cluster = process.env.NEXT_PUBLIC_PUSHER_CLUSTER as string;
         const publicKey = process.env.NEXT_PUBLIC_PUSHER_KEY!
@@ -167,38 +243,29 @@ export default function Chat({ pollId, onReply }: ChatProps) {
         });
 
         channel.bind('user-typing', (data: { email?: string; name?: string }) => {
-
             if (data?.email !== user?.email) {
-
                 setTyping(true);
                 setTypingUser(data.name ?? null);
                 setTimeout(() => setTyping(false), 2000);
             }
         })
 
-        const handleScroll = () => {
-
-            if (window.scrollY > 200) {
-                setShowGoToTop(true)
-            } else {
-                setShowGoToTop(false)
-            }
-        }
-
-        window.addEventListener('scroll', handleScroll)
-
         return () => {
             channel.unbind_all();
             channel.unsubscribe();
-
-            window.removeEventListener('scroll', handleScroll)
         };
     }, [pollId, setMessages, user?.email]);
+
+    useEffect(() => {
+        if (!loading && messages?.length) {
+            scrollToBottom();
+        }
+    }, [loading, messages?.length, pollId]);
 
 
     if (loading) {
         return (
-            <div className="flex justify-center items-center min-h-[200px]">
+            <div className="flex justify-center items-center py-16">
                 <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
         );
@@ -206,129 +273,90 @@ export default function Chat({ pollId, onReply }: ChatProps) {
 
     if (error) {
         return (
-            <div className="text-sm text-destructive">Failed to load messages</div>
+            <div className="text-sm text-destructive py-8 text-center">Failed to load messages</div>
+        );
+    }
+
+    if (!messages?.length) {
+        return (
+            <p className="text-center text-sm text-muted-foreground py-12">
+                No messages yet. Start the conversation.
+            </p>
         );
     }
 
     return (
-        <div className="space-y-4 relative min-h-[500px]">
+        <div className="space-y-5 pb-2">
+            {messages.map((message) => {
+                const isOwn = user?.email === message?.user?.email;
 
-            {
-                messages?.map((message) => {
-                    const isOwn = user?.email === message?.user?.email;
-                    const bubble = (
-                        <div className="group relative bg-card rounded-md p-3 max-w-[80%] shadow-sm">
-                            <div className={`absolute -top-3 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity ${isOwn ? 'left-0' : 'right-0'}`}>
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    size="icon"
-                                    className="h-7 w-7 rounded-full shadow-sm"
-                                    title="Reply"
-                                    onClick={() => onReply(message)}
-                                >
-                                    <Reply className="h-3.5 w-3.5" />
-                                </Button>
-                                {QUICK_REACTIONS.map((emoji) => (
-                                    <Button
-                                        key={emoji}
-                                        type="button"
-                                        variant="secondary"
-                                        size="icon"
-                                        className="h-7 w-7 rounded-full text-sm shadow-sm"
-                                        onClick={() => message._id && handleReaction(message._id, emoji)}
-                                    >
-                                        {emoji}
-                                    </Button>
-                                ))}
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    size="icon"
-                                    className="h-7 w-7 rounded-full shadow-sm text-xs"
-                                    onClick={() =>
-                                        setEmojiPickerMessageId((id) =>
-                                            id === message._id ? null : message._id ?? null
-                                        )
-                                    }
-                                >
-                                    +
-                                </Button>
-                            </div>
+                return (
+                    <div
+                        key={message._id ?? message.time}
+                        className={cn(
+                            'flex gap-2.5 items-end',
+                            isOwn ? 'flex-row-reverse' : 'flex-row'
+                        )}
+                    >
+                        <Avatar className="w-9 h-9 border shrink-0 mb-0.5">
+                            <AvatarImage src={message?.user?.profile} alt="" />
+                            <AvatarFallback className="text-xs">
+                                {message?.user?.username?.[0]?.toUpperCase()}
+                            </AvatarFallback>
+                        </Avatar>
 
-                            {emojiPickerMessageId === message._id && (
-                                <div className="absolute z-30 bottom-full mb-1">
-                                    <EmojiPicker
-                                        onEmojiClick={(e) =>
-                                            message._id && handleReaction(message._id, e.emoji)
-                                        }
-                                        width={280}
-                                        height={360}
-                                    />
-                                </div>
+                        <div
+                            className={cn(
+                                'group/message relative flex flex-col max-w-[min(100%,20rem)] sm:max-w-md',
+                                isOwn ? 'items-end' : 'items-start'
                             )}
-
-                            {!isOwn && (
-                                <div className="font-medium text-sm mb-1">{message?.user?.username}</div>
-                            )}
-                            <ReplyPreview parent={message.parentMessage} />
-                            <div className="text-sm whitespace-pre-wrap break-words">{message.text}</div>
-                            <ReactionBar
+                        >
+                            <MessageActions
                                 message={message}
-                                userEmail={user?.email}
+                                isOwn={isOwn}
+                                onReply={() => onReply(message)}
                                 onReact={(emoji) => message._id && handleReaction(message._id, emoji)}
                                 reacting={reactingId === message._id}
                             />
+
+                            {!isOwn && (
+                                <span className="text-xs font-medium text-muted-foreground mb-1 px-1">
+                                    {message?.user?.username}
+                                </span>
+                            )}
+
+                            <div
+                                className={cn(
+                                    'px-3.5 py-2.5 text-sm shadow-sm',
+                                    isOwn
+                                        ? 'rounded-2xl rounded-br-md bg-secondary text-secondary-foreground'
+                                        : 'rounded-2xl rounded-bl-md bg-card border border-border/50'
+                                )}
+                            >
+                                <ReplyPreview parent={message.parentMessage} />
+                                <p className="whitespace-pre-wrap break-words leading-relaxed">
+                                    {message.text}
+                                </p>
+                            </div>
+
+                            <MessageReactions
+                                message={message}
+                                userEmail={user?.email}
+                                onReact={(emoji) => message._id && handleReaction(message._id, emoji)}
+                                isOwn={isOwn}
+                            />
                         </div>
-                    );
-
-                    return (
-                    <div key={message._id ?? message.time} className={`flex z-0 gap-3 ${isOwn ? 'justify-end' : 'justify-start'}`}>
-
-                        {isOwn ? (
-                            <>
-                                {bubble}
-                                <Avatar className="w-8 h-8 border shrink-0">
-                                    <AvatarImage src={message?.user?.profile} alt="" />
-                                    <AvatarFallback>{message?.user?.username?.[0]}</AvatarFallback>
-                                </Avatar>
-                            </>
-                        ) : (
-                            <>
-                                <Avatar className="w-8 h-8 border shrink-0">
-                                    <AvatarImage src={message?.user?.profile} alt="" />
-                                    <AvatarFallback>{message?.user?.username?.[0]}</AvatarFallback>
-                                </Avatar>
-                                {bubble}
-                            </>
-                        )}
-
                     </div>
-                    );
-                })
-            }
-
-
-
-            {showGoToTop && (
-                <Button
-                    onClick={scrollToTop}
-                    className=" absolute bottom-4 sm:ml-6 right-4 rounded-full p-2 bg-neutral-800 text-white shadow-lg hover:bg-primary-dark transition-all z-50"
-                    aria-label="Scroll to Top"
-                >
-                    <ArrowUp className="h-6 w-6" />
-                </Button>
-            )}
-
-
+                );
+            })}
 
             {typing && (
-                <div className="text-sm text-muted-foreground">
-                    {typingUser} is typing...
-                </div>)
-            }
+                <p className="text-xs text-muted-foreground px-1 animate-pulse">
+                    {typingUser} is typing…
+                </p>
+            )}
 
-            <div ref={messageEndref} />
+            <div ref={messageEndref} className="h-px shrink-0" aria-hidden />
         </div>
-    )
+    );
 }
