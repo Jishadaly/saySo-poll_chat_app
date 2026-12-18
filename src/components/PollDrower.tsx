@@ -133,11 +133,11 @@ export function PollDrower({ poll, onPollDeleted, onChatCleared }: PollDrowerPro
     return (
         <>
         <Drawer >
-            <div className=" border-b rounded-lg">
-                <div className="flex items-center justify-between m-3 gap-2">
+            <div className="shrink-0 border-b border-border/80 bg-background/80">
+                <div className="flex items-center justify-between px-4 md:px-6 py-3 gap-3 max-w-2xl mx-auto w-full">
                     <DrawerTrigger asChild>
                         <button type="button" className="flex-1 text-left min-w-0">
-                            <h2 className="text-2xl font-bold truncate">{poll.question}</h2>
+                            <h2 className="text-lg md:text-xl font-semibold truncate leading-tight">{poll.question}</h2>
                         </button>
                     </DrawerTrigger>
                     <div className="flex items-center gap-2 shrink-0">

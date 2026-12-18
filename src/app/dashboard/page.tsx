@@ -42,7 +42,7 @@ export default async function Page(){
   return (
     <div className="flex flex-col h-screen">
       <Header />
-      <div className="flex-1 flex flex-col md:flex-row">
+      <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
       <Main polls={polls}/>
       </div>
     </div>
