@@ -22,15 +22,32 @@ interface ChatProps {
     onReply: (message: IMessage) => void;
 }
 
-function ReplyPreview({ parent }: { parent: IMessage['parentMessage'] }) {
+function ReplyPreview({
+    parent,
+    onJumpToMessage,
+}: {
+    parent: IMessage['parentMessage'];
+    onJumpToMessage?: (messageId: string) => void;
+}) {
     if (!parent?.text) {
         return null;
     }
+    const parentId = parent._id;
+    const canJump = Boolean(parentId && onJumpToMessage);
+
     return (
-        <div className="mb-2 rounded-md bg-background/50 px-2 py-1.5 text-xs border-l-2 border-primary/80">
+        <button
+            type="button"
+            disabled={!canJump}
+            onClick={() => parentId && onJumpToMessage?.(parentId)}
+            className={cn(
+                'mb-2 w-full rounded-md bg-background/50 px-2 py-1.5 text-xs text-left border-l-2 border-primary/80',
+                canJump && 'cursor-pointer hover:bg-background/80 transition-colors active:scale-[0.99]'
+            )}
+        >
             <span className="font-medium text-primary">{parent.user?.username ?? 'User'}</span>
             <span className="block text-muted-foreground truncate">{parent.text}</span>
-        </div>
+        </button>
     );
 }
 
@@ -165,12 +182,43 @@ export default function Chat({ pollId, onReply }: ChatProps) {
     const [typing, setTyping] = useState<boolean | null>(null);
     const [typingUser, setTypingUser] = useState<string | null>(null);
     const [reactingId, setReactingId] = useState<string | null>(null);
+    const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
+    const messageRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+    const highlightTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const { getUser } = useKindeBrowserClient();
     const user = getUser();
 
     const scrollToBottom = () => {
         messageEndref.current?.scrollIntoView({ behavior: 'smooth' });
     };
+
+    const scrollToMessage = (messageId: string) => {
+        const el =
+            messageRefs.current.get(messageId) ??
+            document.getElementById(`msg-${messageId}`);
+
+        if (!el) {
+            return;
+        }
+
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+        if (highlightTimeoutRef.current) {
+            clearTimeout(highlightTimeoutRef.current);
+        }
+        setHighlightedMessageId(messageId);
+        highlightTimeoutRef.current = setTimeout(() => {
+            setHighlightedMessageId(null);
+        }, 1600);
+    };
+
+    useEffect(() => {
+        return () => {
+            if (highlightTimeoutRef.current) {
+                clearTimeout(highlightTimeoutRef.current);
+            }
+        };
+    }, []);
 
     const handleReaction = async (messageId: string, emoji: string) => {
         if (!user?.email || reactingId) {
@@ -290,12 +338,25 @@ export default function Chat({ pollId, onReply }: ChatProps) {
             {messages.map((message) => {
                 const isOwn = user?.email === message?.user?.email;
 
+                const messageId = message._id;
+
                 return (
                     <div
-                        key={message._id ?? message.time}
+                        key={messageId ?? message.time}
+                        id={messageId ? `msg-${messageId}` : undefined}
+                        ref={(node) => {
+                            if (!messageId) return;
+                            if (node) {
+                                messageRefs.current.set(messageId, node);
+                            } else {
+                                messageRefs.current.delete(messageId);
+                            }
+                        }}
                         className={cn(
-                            'flex gap-2.5 items-end',
-                            isOwn ? 'flex-row-reverse' : 'flex-row'
+                            'flex gap-2.5 items-end scroll-mt-4 rounded-xl transition-shadow duration-300',
+                            isOwn ? 'flex-row-reverse' : 'flex-row',
+                            highlightedMessageId === messageId &&
+                                'ring-2 ring-primary/60 ring-offset-2 ring-offset-background'
                         )}
                     >
                         <Avatar className="w-9 h-9 border shrink-0 mb-0.5">
@@ -333,7 +394,10 @@ export default function Chat({ pollId, onReply }: ChatProps) {
                                         : 'rounded-2xl rounded-bl-md bg-card border border-border/50'
                                 )}
                             >
-                                <ReplyPreview parent={message.parentMessage} />
+                                <ReplyPreview
+                                    parent={message.parentMessage}
+                                    onJumpToMessage={scrollToMessage}
+                                />
                                 <p className="whitespace-pre-wrap break-words leading-relaxed">
                                     {message.text}
                                 </p>

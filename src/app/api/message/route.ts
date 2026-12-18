@@ -25,7 +25,7 @@ async function formatMessageForClient(messageId: string) {
     })
     .populate({
       path: "parentMessage",
-      select: "text user",
+      select: "_id text user",
       populate: { path: "user", select: "username email" },
     })
     .populate({
