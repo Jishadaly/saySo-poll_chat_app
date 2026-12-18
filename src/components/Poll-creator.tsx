@@ -1,6 +1,6 @@
 "use client"
 import { useState } from "react"
-import { Plus, X } from "lucide-react"
+import { Loader2, Plus, X } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
@@ -39,6 +39,7 @@ const formSchema = z.object({
 
 export function PollCreator() {
   const [open, setOpen] = useState(false)
+  const [isCreating, setIsCreating] = useState(false)
   const { addPoll } = usePolls();
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -50,7 +51,10 @@ export function PollCreator() {
   })
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    
+    if (isCreating) {
+      return;
+    }
+    setIsCreating(true);
     try {
       const response = await fetch("/api/polls", {
         method: "POST",
@@ -74,6 +78,8 @@ export function PollCreator() {
     } catch (error) {
       
       toast.error("Failed to create poll");
+    } finally {
+      setIsCreating(false);
     }
   }
 
@@ -159,7 +165,16 @@ export function PollCreator() {
               <Plus className="mr-2 h-4 w-4" /> Add Option
             </Button>
             <DialogFooter>
-              <Button type="submit">Create Poll</Button>
+              <Button type="submit" disabled={isCreating}>
+                {isCreating ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Creating...
+                  </>
+                ) : (
+                  "Create Poll"
+                )}
+              </Button>
             </DialogFooter>
           </form>
         </Form>

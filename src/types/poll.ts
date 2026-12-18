@@ -1,4 +1,6 @@
 import { IOption } from "./options";
+import { IUser } from "./user";
+
 export interface IPoll {
     _id: string;
     question: string;
@@ -6,5 +8,6 @@ export interface IPoll {
     __v: number;
     totalVotes:number
     createdAt:Date
+    createdBy?: IUser & { _id?: string };
   }
   

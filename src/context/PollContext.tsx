@@ -6,6 +6,7 @@ import { IPoll } from "@/types/poll";
 interface PollContextType {
     polls: IPoll[];
     addPoll: (newPoll: IPoll) => void;
+    removePoll: (id: string) => void;
     setSelectedPollId: (id: string) => void;
     selectedPollId: string | null;
 }
@@ -26,8 +27,13 @@ export const PollProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             return [...prev, newPoll];
         });
     }, []);
+
+    const removePoll = useCallback((id: string) => {
+        setPolls((prev) => prev.filter((poll) => poll._id !== id));
+    }, []);
+
     return (
-        <PollContext.Provider value={{ polls, addPoll, selectedPollId, setSelectedPollId }}>
+        <PollContext.Provider value={{ polls, addPoll, removePoll, selectedPollId, setSelectedPollId }}>
             {children}
         </PollContext.Provider>
     )

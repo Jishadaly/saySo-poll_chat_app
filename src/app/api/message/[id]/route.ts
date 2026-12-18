@@ -1,15 +1,28 @@
 
 import Message from "@/models/Message";
 import { NextResponse } from "next/server";
+import { connectToMongoDB } from "@/lib/mongodb";
 
 export async function GET(req: Request,{ params }: { params: { id: string } } ) {
     const { id } = params;
 
     try {
-        const pollData = await Message.find({ poll: id }).populate({
+        await connectToMongoDB();
+        const pollData = await Message.find({ poll: id })
+            .sort({ time: 1 })
+            .populate({
             path: "user",
-            select: "-_id",
-        });
+            select: "username email profile",
+        })
+            .populate({
+                path: "parentMessage",
+                select: "text user",
+                populate: { path: "user", select: "username email" },
+            })
+            .populate({
+                path: "reactions.users",
+                select: "username email",
+            });
        
         return NextResponse.json(pollData, { status: 200 });
     } catch (error) {
