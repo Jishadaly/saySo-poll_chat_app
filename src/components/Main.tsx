@@ -5,6 +5,7 @@ import PollList from './PollList';
 import { IPoll } from '@/types/poll';
 import Discussion from './Discussion';
 import { usePolls } from '@/context/PollContext';
+import { cn } from '@/lib/utils';
 
 
 export default function Main({ polls }: { polls: IPoll[] }) {
@@ -12,25 +13,34 @@ export default function Main({ polls }: { polls: IPoll[] }) {
      const { removePoll } = usePolls();
      
     return (
-        <>
-            <PollList
-                initalPolls={polls || []}
-                selectedPollId={selectedPollId}
-                setSelectedPollId={(id: string) => setSelectedPollId(id)}
-            />
+        <div className="flex-1 flex flex-col md:flex-row min-h-0 w-full overflow-hidden">
+            <div
+                className={cn(
+                    "flex flex-col min-h-0 w-full md:w-80 lg:w-96 md:shrink-0 md:border-r border-border/80",
+                    selectedPollId && "hidden md:flex"
+                )}
+            >
+                <PollList
+                    initalPolls={polls || []}
+                    selectedPollId={selectedPollId}
+                    setSelectedPollId={setSelectedPollId}
+                />
+            </div>
+
             {selectedPollId ? (
                 <Discussion
                     pollId={selectedPollId}
+                    onBack={() => setSelectedPollId(null)}
                     onPollDeleted={() => {
                         removePoll(selectedPollId);
                         setSelectedPollId(null);
                     }}
                 />
             ) : (
-                <div className="flex-1 flex justify-center items-center">
-                    <h2>Select a poll to see the discussion</h2>
+                <div className="hidden md:flex flex-1 justify-center items-center min-h-0 text-muted-foreground">
+                    <p>Select a poll to see the discussion</p>
                 </div>
             )}
-        </>
+        </div>
     )
 }

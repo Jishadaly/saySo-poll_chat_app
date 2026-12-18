@@ -20,9 +20,10 @@ import { DeleteChatAlert } from './DeleteChatAlert'
 interface DiscussionProps {
   pollId: string;
   onPollDeleted?: () => void;
+  onBack?: () => void;
 }
 
-export default function Discussion({ pollId, onPollDeleted }: DiscussionProps) {
+export default function Discussion({ pollId, onPollDeleted, onBack }: DiscussionProps) {
   const [poll, setPoll] = useState<IPoll | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -135,6 +136,7 @@ export default function Discussion({ pollId, onPollDeleted }: DiscussionProps) {
         poll={poll as IPoll}
         onPollDeleted={onPollDeleted}
         onChatCleared={handleChatCleared}
+        onBack={onBack}
       />
 
       <div className="flex-1 flex flex-col min-h-0">
